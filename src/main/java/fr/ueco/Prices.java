@@ -41,8 +41,8 @@ public class Prices {
     static {
         String list = "kelp:2500 bamboo:3000 sugar_cane:4000 cactus:3500 wheat:2000 carrot:2500 potato:2500 "
           + "beetroot:2500 melon_slice:800 pumpkin:3000 nether_wart:3000 sweet_berries:1500 glow_berries:2000 "
-          + "cocoa_beans:2000 apple:3000 chorus_fruit:3000 sea_pickle:2000 cobblestone:100 stone:150 dirt:50 "
-          + "sand:200 gravel:200 netherrack:50 end_stone:300 obsidian:5000 coal:5000 raw_iron:15000 iron_ingot:18000 "
+          + "cocoa_beans:2000 apple:3000 chorus_fruit:3000 sea_pickle:2000 cobblestone:10 stone:20 dirt:5 "
+          + "sand:20 gravel:20 netherrack:5 end_stone:50 obsidian:1000 coal:5000 raw_iron:15000 iron_ingot:18000 "
           + "raw_copper:4000 copper_ingot:5000 raw_gold:30000 gold_ingot:36000 redstone:4000 lapis_lazuli:6000 "
           + "quartz:8000 amethyst_shard:6000 diamond:250000 emerald:150000 ancient_debris:400000 netherite_scrap:420000 "
           + "netherite_ingot:2000000 rotten_flesh:500 bone:2000 bone_meal:600 string:1500 spider_eye:1500 "
@@ -53,9 +53,9 @@ public class Prices {
           + "dragon_breath:15000 totem_of_undying:500000 trident:2000000 heavy_core:3000000 breeze_rod:15000 "
           + "enchanted_golden_apple:5000000 echo_shard:100000 nautilus_shell:30000 heart_of_the_sea:750000 "
           + "disc_fragment_5:50000 wither_skeleton_skull:300000 honeycomb:3000 honey_bottle:3000 milk_bucket:12000 "
-          + "book:4000 glow_lichen:500 vine:500 clay_ball:1000 flint:600 glowstone_dust:2500 snowball:100 "
+          + "book:4000 glow_lichen:50 vine:50 clay_ball:100 flint:100 glowstone_dust:2500 snowball:10 "
           + "turtle_scute:20000 armadillo_scute:10000 goat_horn:20000 name_tag:50000 saddle:50000 "
-          + "netherite_upgrade_smithing_template:1000000 experience_bottle:20000 water_bucket:11000 lava_bucket:16000 bucket:10000";
+          + "gilded_blackstone:20000 netherite_upgrade_smithing_template:1000000 experience_bottle:20000 water_bucket:11000 lava_bucket:16000 bucket:10000";
         for (String s : list.split(" ")) {
             String[] p = s.split(":");
             BASE.put("minecraft:" + p[0], Long.parseLong(p[1]));
@@ -95,7 +95,7 @@ public class Prices {
             String path = id.substring(id.indexOf(':') + 1);
             Entry e = new Entry();
             e.sell = forbidden(path) || path.endsWith("spawn_egg") ? 0 : value.get(id);
-            e.buy = forbidden(path) || notBuyable(path) ? 0 : (long) (value.get(id) * Config.s.buyMultiplier);
+            e.buy = forbidden(path) || notBuyable(path) ? 0 : (long) (value.get(id) * buyRatio(value.get(id)));
             if (path.endsWith("spawn_egg")) e.buy = 50_000_000;
             e.category = category(item, path);
             items.put(id, e);
@@ -103,6 +103,13 @@ public class Prices {
         Config.write("prices.json", items);
         computeEffective(recipes);
         buildOffers(server);
+    }
+
+    /** Plus l'objet est courant, plus la marge à l'achat est faible (toujours au-dessus de la revente). */
+    private static double buyRatio(long value) {
+        if (value <= 10_000) return 1.5;
+        if (value <= 100_000) return 2.5;
+        return Config.s.buyMultiplier;
     }
 
     private record Recipe(List<List<String>> slots, int count) {}
@@ -256,15 +263,15 @@ public class Prices {
 
     private static long guess(Item item) {
         String p = id(item).substring(id(item).indexOf(':') + 1);
-        if (p.endsWith("_log") || p.endsWith("_stem") && !p.contains("mushroom")) return 5000;
+        if (p.endsWith("_log") || p.endsWith("_stem") && !p.contains("mushroom")) return 200;
         if (p.endsWith("_smithing_template")) return 500_000;
         if (p.startsWith("music_disc")) return 100_000;
         if (p.endsWith("_pottery_sherd") || p.endsWith("_banner_pattern")) return 50_000;
-        if (p.endsWith("_sapling") || p.endsWith("_seeds")) return 500;
+        if (p.endsWith("_sapling") || p.endsWith("_seeds")) return 100;
         if (p.endsWith("_head") || p.endsWith("_skull")) return 100_000;
         if (p.endsWith("_ore")) return 20_000;
         Rarity r = new ItemStack(item).getRarity();
-        return r == Rarity.EPIC ? 500_000 : r == Rarity.RARE ? 100_000 : r == Rarity.UNCOMMON ? 10_000 : 500;
+        return r == Rarity.EPIC ? 500_000 : r == Rarity.RARE ? 100_000 : r == Rarity.UNCOMMON ? 10_000 : 50;
     }
 
     private static String category(Item item, String p) {
