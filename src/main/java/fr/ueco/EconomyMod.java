@@ -3,6 +3,7 @@ package fr.ueco;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +19,12 @@ public class EconomyMod implements ModInitializer {
             Prices.load(server);
             Bank.load(server);
         });
+        ServerTickEvents.END_SERVER_TICK.register(Sidebar::tick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Sidebar.forget(handler.player));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> Bank.save());
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Bank.touch(handler.player));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            Bank.touch(handler.player);
+            Sidebar.forget(handler.player);
+        });
     }
 }

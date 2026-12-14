@@ -14,7 +14,7 @@ import java.util.*;
 public class ShopMenu extends Menu {
     private final ServerPlayer player;
     private final Map<Integer, Runnable> buttons = new HashMap<>();
-    private Prices.Category category;
+    private Prices.Category group, category;
     private Prices.Offer offer;
     private int page, qty = 1;
 
@@ -44,14 +44,26 @@ public class ShopMenu extends Menu {
         else drawCategories();
     }
 
+    /** Menu principal : les familles. Dans une famille : ses catégories, centrées. */
     private void drawCategories() {
-        int slot = 0;
-        for (Prices.Category c : Prices.categories) {
-            if (slot >= 45) break;
+        for (int i = 0; i < 45; i++) box.setItem(i, icon(Items.BLACK_STAINED_GLASS_PANE, " "));
+        String parent = group == null ? null : group.id();
+        List<Prices.Category> list = Prices.categories.stream()
+                .filter(c -> Objects.equals(c.group(), parent)).toList();
+        int[] slots = group == null ? new int[]{11, 13, 15, 29, 31, 33}
+                : list.size() <= 5 ? new int[]{20, 21, 22, 23, 24}
+                : new int[]{11, 13, 15, 29, 31, 33, 22};
+        for (int i = 0; i < list.size() && i < slots.length; i++) {
+            Prices.Category c = list.get(i);
             Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(c.icon())).orElse(Items.CHEST);
-            button(slot++, icon(item, "§e§l" + c.name(), "§7" + Prices.offers(c.id()).size() + " articles"),
-                    () -> { category = c; page = 0; draw(); });
+            if (group == null) {
+                button(slots[i], icon(item, c.name(), "§7Cliquer pour ouvrir"), () -> { group = c; draw(); });
+            } else {
+                button(slots[i], icon(item, c.name(), "§7" + Prices.offers(c.id()).size() + " articles"),
+                        () -> { category = c; page = 0; draw(); });
+            }
         }
+        if (group != null) button(45, icon(Items.ARROW, "§fRetour"), () -> { group = null; draw(); });
     }
 
     private void drawItems() {

@@ -24,6 +24,7 @@ public class Config {
         public double priceMultiplier = 1.0; // multiplie achat ET vente
         public boolean sellAllKeepHotbar = true;
         public long potionBuyPrice = 100_000;
+        public boolean sidebar = true;
     }
 
     public static Settings s = new Settings();
