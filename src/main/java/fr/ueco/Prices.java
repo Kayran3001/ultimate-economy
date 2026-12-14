@@ -21,8 +21,7 @@ public class Prices {
         public long sell;  // 0 = invendable
         public String category;
     }
-    /** group == null : grande famille du menu principal. */
-    public record Category(String id, String name, String icon, String group) {}
+    public record Category(String id, String name, String icon) {}
     public record Offer(ItemStack stack, long price) {}
 
     public static Map<String, Entry> items = new TreeMap<>();
@@ -227,20 +226,12 @@ public class Prices {
                 }
             });
         }
-        sortByPrice();
         // Potions : achat seulement si le prix dépasse la revente de l'objet
         for (Item type : new Item[]{Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION}) {
             long price = Math.max(Config.s.potionBuyPrice, 2 * effectiveSell.getOrDefault(id(type), 0L));
             if (price <= 0) continue;
             BuiltInRegistries.POTION.listElements()
                     .forEach(p -> add("potions", PotionContents.createItemStack(type, p), price));
-        }
-    }
-
-    private static void sortByPrice() {
-        for (String c : new String[]{"armures", "armes", "outils"}) {
-            List<Offer> list = offers.get(c);
-            if (list != null) list.sort(Comparator.comparingLong(Offer::price));
         }
     }
 
@@ -276,54 +267,35 @@ public class Prices {
         return r == Rarity.EPIC ? 500_000 : r == Rarity.RARE ? 100_000 : r == Rarity.UNCOMMON ? 10_000 : 500;
     }
 
-    /** L'ordre des tests compte : du plus précis au plus général. */
     private static String category(Item item, String p) {
         if (p.endsWith("spawn_egg")) return "oeufs";
+        if (p.endsWith("_ore") || p.endsWith("_ingot") || p.startsWith("raw_") || p.endsWith("_nugget")
+                || Set.of("diamond", "emerald", "coal", "redstone", "lapis_lazuli", "quartz", "amethyst_shard",
+                "ancient_debris", "netherite_scrap").contains(p)) return "minerais";
+        if (p.matches(".*(_helmet|_chestplate|_leggings|_boots|elytra|shield)")) return "armures";
+        if (p.matches(".*(_sword|_axe|_pickaxe|_shovel|_hoe|_spear|bow|trident|mace|arrow)")) return "outils";
         if (p.equals("enchanted_book")) return "enchantements";
-        if (p.matches(".*(_helmet|_chestplate|_leggings|_boots|_horse_armor|wolf_armor)|elytra|shield")) return "armures";
-        if (p.matches(".*(_sword|_spear|arrow)|bow|crossbow|trident|mace")) return "armes";
-        if (p.matches(".*(_axe|_pickaxe|_shovel|_hoe)|shears|fishing_rod|flint_and_steel|brush|spyglass|compass|clock")) return "outils";
-        if (p.matches(".*(redstone|piston|_button|_pressure_plate|rail|minecart|_boat|_raft).*|repeater|comparator|observer|lever|hopper|dropper|dispenser|target|daylight_detector|tripwire_hook|crafter")) return "redstone";
-        if (p.matches(".*(_ore|_ingot|_nugget)|raw_.*|diamond|emerald|coal|charcoal|lapis_lazuli|quartz|amethyst_shard|ancient_debris|netherite_scrap|(raw_)?(iron|gold|copper)_block|(diamond|emerald|netherite|coal|lapis)_block")) return "minerais";
-        if (p.matches("rotten_flesh|bone|string|spider_eye|gunpowder|ender_pearl|blaze_rod|breeze_rod|ghast_tear|slime_ball|magma_cream|leather|feather|egg|.*ink_sac|phantom_membrane|prismarine_shard|prismarine_crystals|shulker_shell|nether_star|.*_scute|rabbit_hide|rabbit_foot")) return "butin";
-        if (new ItemStack(item).has(DataComponents.FOOD)) return "nourriture";
-        if (p.matches(".*(_seeds|_pod)|wheat|kelp|bamboo|cactus|sugar_cane|pumpkin|melon|nether_wart|cocoa_beans|hay_block|bone_meal")) return "cultures";
-        if (p.matches(".*(sapling|leaves|flower|tulip|grass|fern|vine|mushroom|coral|moss|azalea|orchid|dandelion|poppy|allium|bluet|daisy|lilac|peony|blossom|petals|bush|roots).*|rose.*|lily.*")) return "plantes";
-        if (p.matches(".*(glass|glass_pane)")) return "vitres";
-        if (p.matches(".*(_wool|_carpet|_concrete|_concrete_powder|terracotta|_dye)")) return "couleurs";
-        if (p.matches(".*(lantern|torch|candle|_lamp|froglight)|glowstone|shroomlight|end_rod|campfire|soul_campfire")) return "lumieres";
-        if (p.matches(".*(_door|_trapdoor|_fence|_fence_gate)|ladder|iron_bars|.*_chain|chain")) return "portes";
-        if (p.matches(".*(_stairs|_slab|_wall)")) return "formes";
-        if (p.matches(".*(_log|_wood|_planks|_hyphae)|(stripped_)?(crimson|warped)_stem|stripped_bamboo_block|bamboo_block|bamboo_mosaic|stick")) return "bois";
-        if (p.matches(".*(nether|crimson|warped|blaze|ghast|soul_|blackstone|basalt|magma).*")) return "nether";
+        if (p.matches(".*(nether|crimson|warped|blaze|ghast|soul_|blackstone|basalt|magma|glowstone).*")) return "nether";
         if (p.matches("(.*(end_stone|purpur|chorus|shulker|dragon|ender).*)|end_.*")) return "end";
-        if (p.matches(".*(stone|deepslate|granite|diorite|andesite|tuff|calcite|brick|sandstone|prismarine|copper).*|obsidian")) return "pierres";
-        if (p.matches(".*(dirt|sand|gravel|clay|mud|ice|snow|podzol|mycelium|grass_block).*")) return "terrain";
-        if (p.matches(".*(_bed|banner|sign|painting|frame|pot|bookshelf|chest|barrel|head|skull|table|furnace|anvil|cauldron|lectern|loom|smoker|stand|bell).*")) return "decoration";
-        if (item instanceof BlockItem) return "pierres";
+        if (new ItemStack(item).has(DataComponents.FOOD)) return "nourriture";
+        if (p.matches(".*(sapling|seeds|wheat|kelp|bamboo|cactus|sugar_cane|flower|tulip|leaves|grass|fern|vine|mushroom|coral|moss|azalea|orchid|poppy|dandelion|rose|lilac|peony).*")) return "nature";
+        if (p.matches(".*(_log|_wood|_planks|_stem|_hyphae)")) return "bois";
+        if (p.matches(".*(_stairs|_slab|_wall|_door|_trapdoor|_fence|_fence_gate)")) return "construction";
+        if (p.matches(".*(glass|carpet|wool|lantern|torch|candle|banner|_bed|bookshelf|sign|painting|frame|pot|concrete|terracotta).*")) return "decoration";
+        if (item instanceof BlockItem) return "blocs";
         return "divers";
     }
 
     private static void loadCategories() {
-        String[][] d = {
-            {"ressources", "§b§lRessources", "diamond", null}, {"nature", "§a§lNature", "oak_sapling", null},
-            {"construction", "§6§lConstruction", "bricks", null}, {"equipement", "§c§lÉquipement", "netherite_chestplate", null},
-            {"magie", "§d§lMagie", "enchanting_table", null}, {"autres", "§e§lRedstone et divers", "redstone", null},
-            {"minerais", "§bMinerais et lingots", "iron_ingot", "ressources"}, {"pierres", "§7Pierres", "stone", "ressources"},
-            {"bois", "§6Bois", "oak_log", "ressources"}, {"nether", "§cNether", "netherrack", "ressources"},
-            {"end", "§5End", "end_stone", "ressources"},
-            {"cultures", "§eCultures et graines", "wheat", "nature"}, {"nourriture", "§6Nourriture", "golden_apple", "nature"},
-            {"plantes", "§aPlantes et fleurs", "poppy", "nature"}, {"terrain", "§2Terre, sable et glace", "grass_block", "nature"},
-            {"formes", "§fEscaliers, dalles, murs", "oak_stairs", "construction"}, {"portes", "§6Portes et clôtures", "oak_door", "construction"},
-            {"vitres", "§bVitres", "glass", "construction"}, {"couleurs", "§dLaine, béton, teintures", "red_wool", "construction"},
-            {"lumieres", "§eLumières", "lantern", "construction"}, {"decoration", "§6Décoration et meubles", "bookshelf", "construction"},
-            {"armures", "§9Armures et élytres", "diamond_chestplate", "equipement"}, {"armes", "§cArmes", "diamond_sword", "equipement"},
-            {"outils", "§aOutils", "diamond_pickaxe", "equipement"},
-            {"enchantements", "§dLivres enchantés", "enchanted_book", "magie"}, {"potions", "§5Potions", "potion", "magie"},
-            {"redstone", "§cRedstone et transport", "piston", "autres"}, {"butin", "§2Butin de monstres", "ender_pearl", "autres"},
-            {"oeufs", "§aŒufs d'apparition", "cow_spawn_egg", "autres"}, {"divers", "§eObjets rares et divers", "totem_of_undying", "autres"}};
+        String[][] d = {{"minerais", "Minerais et lingots", "diamond"}, {"bois", "Bois", "oak_log"},
+            {"blocs", "Pierres et blocs", "stone"}, {"construction", "Escaliers, dalles, portes", "oak_stairs"},
+            {"decoration", "Décoration et lumières", "lantern"}, {"nature", "Plantes et cultures", "wheat"},
+            {"nourriture", "Nourriture", "golden_apple"}, {"nether", "Nether", "netherrack"}, {"end", "End", "end_stone"},
+            {"armures", "Armures", "diamond_chestplate"}, {"outils", "Outils et armes", "diamond_sword"},
+            {"enchantements", "Livres enchantés", "enchanted_book"}, {"potions", "Potions", "potion"},
+            {"oeufs", "Œufs d'apparition", "cow_spawn_egg"}, {"divers", "Objets rares et divers", "totem_of_undying"}};
         List<Category> def = new ArrayList<>();
-        for (String[] c : d) def.add(new Category(c[0], c[1], "minecraft:" + c[2], c[3]));
+        for (String[] c : d) def.add(new Category(c[0], c[1], "minecraft:" + c[2]));
         categories = Config.read("categories.json", new TypeToken<ArrayList<Category>>() {}.getType(), def);
         Config.write("categories.json", categories);
     }

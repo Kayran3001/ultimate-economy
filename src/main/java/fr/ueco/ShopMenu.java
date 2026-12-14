@@ -14,7 +14,7 @@ import java.util.*;
 public class ShopMenu extends Menu {
     private final ServerPlayer player;
     private final Map<Integer, Runnable> buttons = new HashMap<>();
-    private Prices.Category group, category;
+    private Prices.Category category;
     private Prices.Offer offer;
     private int page, qty = 1;
 
@@ -44,26 +44,27 @@ public class ShopMenu extends Menu {
         else drawCategories();
     }
 
-    /** Menu principal : les familles. Dans une famille : ses catégories, centrées. */
+    /** 3 rangées de 5, centrées : ressources, construction et nature, équipement et magie. */
+    private static final List<String> ORDER = List.of(
+            "minerais", "bois", "blocs", "nether", "end",
+            "construction", "decoration", "nature", "nourriture", "divers",
+            "armures", "outils", "enchantements", "potions", "oeufs");
+
     private void drawCategories() {
         for (int i = 0; i < 45; i++) box.setItem(i, icon(Items.BLACK_STAINED_GLASS_PANE, " "));
-        String parent = group == null ? null : group.id();
-        List<Prices.Category> list = Prices.categories.stream()
-                .filter(c -> Objects.equals(c.group(), parent)).toList();
-        int[] slots = group == null ? new int[]{11, 13, 15, 29, 31, 33}
-                : list.size() <= 5 ? new int[]{20, 21, 22, 23, 24}
-                : new int[]{11, 13, 15, 29, 31, 33, 22};
-        for (int i = 0; i < list.size() && i < slots.length; i++) {
+        int[] slots = {11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33};
+        List<Prices.Category> list = new ArrayList<>(Prices.categories);
+        list.sort(Comparator.comparingInt(c -> ORDER.contains(c.id()) ? ORDER.indexOf(c.id()) : ORDER.size()));
+        // au-delà de 15 (catégories ajoutées), on remplit les cases restantes
+        List<Integer> free = new ArrayList<>();
+        for (int s : slots) free.add(s);
+        for (int i = 0; i < 45; i++) if (!free.contains(i)) free.add(i);
+        for (int i = 0; i < list.size() && i < free.size(); i++) {
             Prices.Category c = list.get(i);
             Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(c.icon())).orElse(Items.CHEST);
-            if (group == null) {
-                button(slots[i], icon(item, c.name(), "§7Cliquer pour ouvrir"), () -> { group = c; draw(); });
-            } else {
-                button(slots[i], icon(item, c.name(), "§7" + Prices.offers(c.id()).size() + " articles"),
-                        () -> { category = c; page = 0; draw(); });
-            }
+            button(free.get(i), icon(item, "§e§l" + c.name(), "§7" + Prices.offers(c.id()).size() + " articles"),
+                    () -> { category = c; page = 0; draw(); });
         }
-        if (group != null) button(45, icon(Items.ARROW, "§fRetour"), () -> { group = null; draw(); });
     }
 
     private void drawItems() {
