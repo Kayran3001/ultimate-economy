@@ -1,0 +1,83 @@
+package fr.ueco;
+
+import com.google.gson.*;
+import com.google.gson.reflect.TypeToken;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.Component;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+public class Config {
+    public static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    public static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("ultimate_economy");
+
+    public static class Settings {
+        public String currencyName = "Dollars";
+        public String currencySymbol = "$";
+        public long startingBalance = 10_000;
+        public long maxBalance = 1_000_000_000_000_000L;
+        public long maxTransaction = 1_000_000_000_000L;
+        public int maxBuyQuantity = 2304;
+        public double buyMultiplier = 4.0;   // utilisé à la génération des prix
+        public double priceMultiplier = 1.0; // multiplie achat ET vente
+        public boolean sellAllKeepHotbar = true;
+        public long potionBuyPrice = 100_000;
+    }
+
+    public static Settings s = new Settings();
+    private static Map<String, String> messages = new LinkedHashMap<>();
+
+    public static void load() {
+        s = read("config.json", Settings.class, new Settings());
+        s.buyMultiplier = Math.max(1.25, s.buyMultiplier);
+        if (!(s.priceMultiplier > 0)) s.priceMultiplier = 1;
+        write("config.json", s);
+
+        Map<String, String> def = new LinkedHashMap<>();
+        def.put("sold", "§a✔ Vous avez vendu vos objets pour §6{amount} !");
+        def.put("nothing", "§cAucun objet vendable.");
+        def.put("bought", "§a✔ Achat : §f{qty} x {item} §apour §6{amount}");
+        def.put("poor", "§cVous n'avez pas assez d'argent.");
+        def.put("balance", "§aSolde : §6{amount}");
+        def.put("paid", "§aVous avez envoyé §6{amount} §aà §f{player}");
+        def.put("received", "§aVous avez reçu §6{amount} §ade §f{player}");
+        def.put("invalid", "§cMontant ou joueur invalide.");
+        def.put("limit", "§cLimite de transaction ou de solde dépassée.");
+        messages = read("messages.json", new TypeToken<LinkedHashMap<String, String>>() {}.getType(), def);
+        def.forEach(messages::putIfAbsent);
+        write("messages.json", messages);
+    }
+
+    public static Component msg(String key, String... pairs) {
+        String m = messages.getOrDefault(key, key);
+        for (int i = 0; i + 1 < pairs.length; i += 2) m = m.replace("{" + pairs[i] + "}", pairs[i + 1]);
+        return Component.literal(m);
+    }
+
+    /** Un fichier mal écrit arrête le chargement au lieu d'être écrasé. */
+    public static <T> T read(String name, java.lang.reflect.Type type, T def) {
+        Path p = DIR.resolve(name);
+        if (!Files.exists(p)) return def;
+        try (Reader r = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
+            T v = GSON.fromJson(r, type);
+            return v == null ? def : v;
+        } catch (IOException | JsonParseException e) {
+            throw new IllegalStateException("Fichier invalide : " + p, e);
+        }
+    }
+
+    public static void write(String name, Object value) { writeAtomic(DIR.resolve(name), GSON.toJson(value)); }
+
+    public static void writeAtomic(Path p, String text) {
+        try {
+            Files.createDirectories(p.getParent());
+            Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            EconomyMod.LOG.error("Ecriture impossible : {}", p, e);
+        }
+    }
+}

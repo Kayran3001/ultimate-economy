@@ -1,0 +1,127 @@
+package fr.ueco;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import java.util.*;
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
+
+public class Commandes {
+    public static void register(CommandDispatcher<CommandSourceStack> d) {
+        d.register(literal("sell").executes(c -> { SellMenu.open(c.getSource().getPlayerOrException()); return 1; }));
+        d.register(literal("shop").executes(c -> { ShopMenu.open(c.getSource().getPlayerOrException()); return 1; }));
+        for (String n : new String[]{"balance", "bal"}) {
+            d.register(literal(n).executes(c -> {
+                ServerPlayer p = c.getSource().getPlayerOrException();
+                p.sendSystemMessage(Config.msg("balance", "amount", Money.format(Bank.touch(p).money)));
+                return 1;
+            }));
+        }
+        d.register(literal("pay").then(player().then(argument("montant", StringArgumentType.word()).executes(Commandes::pay))));
+        d.register(literal("baltop").executes(c -> {
+            var top = Bank.all().stream().sorted(Comparator.comparingLong((Bank.Account a) -> a.money).reversed()).limit(10).toList();
+            say(c, "§6§lLes plus riches");
+            for (int i = 0; i < top.size(); i++)
+                say(c, "§e" + (i + 1) + ". §f" + top.get(i).name + " §7- §a" + Money.format(top.get(i).money));
+            return 1;
+        }));
+        d.register(literal("sellall").executes(Commandes::sellAll));
+        d.register(literal("worth").executes(c -> {
+            ItemStack s = c.getSource().getPlayerOrException().getMainHandItem();
+            long v = Prices.sellValue(s);
+            say(c, v <= 0 ? "§cObjet invendable." : "§aUnité : §6" + Money.format(v)
+                    + " §a| pile : §6" + Money.format(Money.times(v, s.getCount())));
+            return 1;
+        }));
+        var eco = literal("eco").requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS));
+        for (String op : new String[]{"give", "take", "set"}) {
+            eco.then(literal(op).then(player().then(argument("montant", StringArgumentType.word()).executes(c -> admin(c, op)))));
+        }
+        eco.then(literal("reload").executes(c -> {
+            try {
+                Config.load();
+                Prices.load(c.getSource().getServer());
+                say(c, "§aConfiguration rechargée.");
+            } catch (RuntimeException e) {
+                EconomyMod.LOG.error("Rechargement impossible", e);
+                say(c, "§cConfiguration invalide, voir la console.");
+            }
+            return 1;
+        }));
+        d.register(eco);
+    }
+
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> player() {
+        return argument("joueur", StringArgumentType.word()).suggests((c, b) ->
+                SharedSuggestionProvider.suggest(Bank.all().stream().map(a -> a.name), b));
+    }
+
+    private static void say(CommandContext<CommandSourceStack> c, String text) {
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+    }
+
+    private static int fail(CommandContext<CommandSourceStack> c, String key) {
+        c.getSource().sendFailure(Config.msg(key));
+        return 0;
+    }
+
+    private static int pay(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        Bank.Account to = Bank.byName(StringArgumentType.getString(c, "joueur"));
+        long amount = Money.parse(StringArgumentType.getString(c, "montant"));
+        if (to == null || amount <= 0) return fail(c, "invalid");
+        if (amount > Config.s.maxTransaction) return fail(c, "limit");
+        Bank.Account from = Bank.touch(p);
+        if (from.money < amount) return fail(c, "poor");
+        if (!Bank.transfer(from, to, amount)) return fail(c, "invalid");
+        p.sendSystemMessage(Config.msg("paid", "amount", Money.format(amount), "player", to.name));
+        ServerPlayer other = c.getSource().getServer().getPlayerList().getPlayerByName(to.name);
+        if (other != null) other.sendSystemMessage(Config.msg("received", "amount", Money.format(amount), "player", from.name));
+        return 1;
+    }
+
+    private static int admin(CommandContext<CommandSourceStack> c, String op) {
+        Bank.Account a = Bank.byName(StringArgumentType.getString(c, "joueur"));
+        long amount = Money.parse(StringArgumentType.getString(c, "montant"));
+        if (a == null || amount < 0) return fail(c, "invalid");
+        boolean ok = switch (op) {
+            case "give" -> Bank.add(a, amount);
+            case "take" -> Bank.take(a, amount);
+            default -> {
+                if (amount > Config.s.maxBalance) yield false;
+                a.money = amount;
+                Bank.save();
+                yield true;
+            }
+        };
+        if (!ok) return fail(c, "limit");
+        say(c, "§a" + a.name + " : §6" + Money.format(a.money));
+        return 1;
+    }
+
+    private static int sellAll(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        var inv = p.getInventory().getNonEquipmentItems();
+        List<Integer> slots = new ArrayList<>();
+        long sum = 0;
+        // la barre d'action (0-8) est protégée par défaut
+        for (int i = Config.s.sellAllKeepHotbar ? 9 : 0; i < inv.size(); i++) {
+            long v = Prices.sellValue(inv.get(i));
+            if (v <= 0) continue;
+            sum = Money.plus(sum, Money.times(v, inv.get(i).getCount()));
+            slots.add(i);
+        }
+        if (sum <= 0) return fail(c, "nothing");
+        if (sum > Config.s.maxTransaction || !Bank.add(Bank.touch(p), sum)) return fail(c, "limit");
+        for (int i : slots) inv.set(i, ItemStack.EMPTY);
+        p.sendSystemMessage(Config.msg("sold", "amount", Money.format(sum)));
+        return 1;
+    }
+}
