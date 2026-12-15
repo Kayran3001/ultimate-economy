@@ -33,13 +33,13 @@ public class Commandes {
             return 1;
         }));
         d.register(literal("sellall").executes(Commandes::sellAll));
-        d.register(literal("worth").executes(c -> {
+        d.register(literal("worth").executes(c -> { WorthMenu.open(c.getSource().getPlayerOrException()); return 1; }).then(literal("hand").executes(c -> {
             ItemStack s = c.getSource().getPlayerOrException().getMainHandItem();
             long v = Prices.sellValue(s);
             say(c, v <= 0 ? "§cObjet invendable." : "§aUnité : §6" + Money.format(v)
                     + " §a| pile : §6" + Money.format(Money.times(v, s.getCount())));
             return 1;
-        }));
+        })));
         var eco = literal("eco").requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS));
         for (String op : new String[]{"give", "take", "set"}) {
             eco.then(literal(op).then(player().then(argument("montant", StringArgumentType.word()).executes(c -> admin(c, op)))));
@@ -48,6 +48,7 @@ public class Commandes {
             try {
                 Config.load();
                 Prices.load(c.getSource().getServer());
+                PricesPayload.sendAll(c.getSource().getServer());
                 say(c, "§aConfiguration rechargée.");
             } catch (RuntimeException e) {
                 EconomyMod.LOG.error("Rechargement impossible", e);
@@ -56,6 +57,12 @@ public class Commandes {
             return 1;
         }));
         d.register(eco);
+        d.register(literal("ecoedit").requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS))
+                .then(argument("objet", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(
+                        java.util.stream.Stream.concat(java.util.stream.Stream.of("hand"),
+                                Prices.items.keySet().stream().map(k -> k.replace("minecraft:", ""))), b))
+                        .then(literal("sell").then(argument("montant", StringArgumentType.word()).executes(c -> ecoEdit(c, true))))
+                        .then(literal("buy").then(argument("montant", StringArgumentType.word()).executes(c -> ecoEdit(c, false))))));
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> player() {
@@ -103,6 +110,28 @@ public class Commandes {
         };
         if (!ok) return fail(c, "limit");
         say(c, "§a" + a.name + " : §6" + Money.format(a.money));
+        return 1;
+    }
+
+    private static int ecoEdit(CommandContext<CommandSourceStack> c, boolean sell) throws CommandSyntaxException {
+        String name = StringArgumentType.getString(c, "objet");
+        String id;
+        if (name.equals("hand")) {
+            ItemStack held = c.getSource().getPlayerOrException().getMainHandItem();
+            if (held.isEmpty()) { c.getSource().sendFailure(Component.literal("§cTenez un objet en main.")); return 0; }
+            id = Prices.id(held.getItem());
+        } else {
+            id = name.contains(":") ? name : "minecraft:" + name;
+        }
+        long amount = Money.parse(StringArgumentType.getString(c, "montant"));
+        if (amount < 0 || amount > Config.s.maxTransaction) return fail(c, "invalid");
+        var server = c.getSource().getServer();
+        String err = Prices.edit(server, id, sell, amount);
+        if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+        PricesPayload.sendAll(server);
+        long eff = Prices.effectiveSell(id);
+        say(c, "§a" + id + " : vente §6" + Money.format(eff) + " §a| achat §6" + Money.format(Prices.buyPrice(id)));
+        if (sell && eff < amount) say(c, "§eVente plafonnée par la protection anti-abus (recettes, prix d'achat).");
         return 1;
     }
 

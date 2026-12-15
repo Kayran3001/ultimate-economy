@@ -68,6 +68,7 @@ public class Prices {
         Map<String, Entry> saved = Config.read("prices.json",
                 new TypeToken<TreeMap<String, Entry>>() {}.getType(), new TreeMap<String, Entry>());
         Map<String, List<Recipe>> recipes = recipes(server);
+        lastRecipes = recipes;
 
         // Valeurs de départ des objets fabriqués : 80 % des ingrédients (seulement pour les nouveaux objets).
         Map<String, Long> value = new HashMap<>();
@@ -110,6 +111,45 @@ public class Prices {
         if (value <= 10_000) return 1.5;
         if (value <= 100_000) return 2.5;
         return Config.s.buyMultiplier;
+    }
+
+    private static Map<String, List<Recipe>> lastRecipes = new HashMap<>();
+
+    public static long effectiveSell(String id) { return effectiveSell.getOrDefault(id, 0L); }
+
+    public static Map<String, long[]> snapshot() {
+        Map<String, long[]> m = new HashMap<>();
+        for (String id : items.keySet()) {
+            long s = effectiveSell(id), b = buyPrice(id);
+            if (s > 0 || b > 0) m.put(id, new long[]{s, b});
+        }
+        return m;
+    }
+
+    public static Map<String, Long> enchantSnapshot() {
+        Map<String, Long> m = new HashMap<>();
+        enchants.forEach((k, v) -> m.put(k, (long) (v * Config.s.priceMultiplier)));
+        return m;
+    }
+
+    public static void reapply(MinecraftServer server) {
+        computeEffective(lastRecipes);
+        buildOffers(server);
+        Config.write("prices.json", items);
+    }
+
+    /** Retourne null si tout va bien, sinon le message d'erreur. */
+    public static String edit(MinecraftServer server, String id, boolean sellSide, long amount) {
+        Entry e = items.get(id);
+        if (e == null) return "§cObjet inconnu : " + id;
+        long stored = Math.round(amount / Config.s.priceMultiplier);
+        long sell = sellSide ? stored : e.sell, buy = sellSide ? e.buy : stored;
+        if (buy > 0 && sell > 0 && sell * 1.25 > buy)
+            return "§cLe prix d'achat doit dépasser le prix de vente d'au moins 25 %.";
+        e.sell = sell;
+        e.buy = buy;
+        reapply(server);
+        return null;
     }
 
     private record Recipe(List<List<String>> slots, int count) {}
