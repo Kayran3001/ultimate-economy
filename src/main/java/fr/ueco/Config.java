@@ -25,6 +25,12 @@ public class Config {
         public boolean sellAllKeepHotbar = true;
         public long potionBuyPrice = 100_000;
         public boolean sidebar = true;
+        public int shardIntervalSeconds = 60;
+        public long shardsPerInterval = 1;
+        public int shardToolUses = 5000;
+        public long shardPricePickaxe3 = 500;
+        public long shardPricePickaxe5 = 700;
+        public long shardPriceTreeAxe = 500;
     }
 
     public static Settings s = new Settings();

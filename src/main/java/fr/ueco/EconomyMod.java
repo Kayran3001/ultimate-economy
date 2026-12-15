@@ -22,7 +22,12 @@ public class EconomyMod implements ModInitializer {
             Bank.load(server);
         });
         ServerTickEvents.END_SERVER_TICK.register(Sidebar::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Sidebar.forget(handler.player));
+        ServerTickEvents.END_SERVER_TICK.register(Shards::tick);
+        ToolEvents.register();
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            Sidebar.forget(handler.player);
+            Shards.forget(handler.player);
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> Bank.save());
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             Bank.touch(handler.player);

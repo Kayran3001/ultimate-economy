@@ -228,7 +228,7 @@ public class Prices {
 
     /** Valeur de vente d'UN objet de la pile (durabilité et enchantements compris). */
     public static long sellValue(ItemStack stack) {
-        if (stack.isEmpty()) return 0;
+        if (stack.isEmpty() || SpecialTools.isSpecial(stack)) return 0;
         long base = effectiveSell.getOrDefault(id(stack.getItem()), 0L);
         if (base <= 0) return 0;
         // Ne jamais faire disparaître le contenu d'une shulker box ou d'un sac

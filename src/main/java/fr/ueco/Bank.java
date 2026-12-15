@@ -13,6 +13,8 @@ public class Bank {
     public static class Account {
         public String name;
         public long money;
+        public long shards;
+        public String skin, skinSig; // pour afficher la tête hors ligne
     }
 
     private static Map<String, Account> accounts = new HashMap<>();
@@ -42,12 +44,20 @@ public class Bank {
             return n;
         });
         a.name = p.getGameProfile().name();
+        var textures = p.getGameProfile().properties().get("textures");
+        if (!textures.isEmpty()) {
+            var t = textures.iterator().next();
+            a.skin = t.value();
+            a.skinSig = t.signature();
+        }
         return a;
     }
 
     public static Account byName(String name) {
         return accounts.values().stream().filter(a -> name.equalsIgnoreCase(a.name)).findFirst().orElse(null);
     }
+
+    public static Map<String, Account> entries() { return accounts; }
 
     public static Collection<Account> all() { return accounts.values(); }
 

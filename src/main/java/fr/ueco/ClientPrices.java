@@ -15,6 +15,7 @@ public class ClientPrices {
     public static void clear() { items = Map.of(); enchants = Map.of(); }
 
     private static long value(ItemStack s) {
+        if (SpecialTools.isSpecial(s)) return 0;
         long[] p = items.get(Prices.id(s.getItem()));
         if (p == null || p[0] <= 0) return 0;
         var box = s.get(DataComponents.CONTAINER);

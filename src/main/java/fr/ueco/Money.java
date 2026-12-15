@@ -6,14 +6,15 @@ import java.math.RoundingMode;
 public class Money {
     private static final String[] UNITS = {"", "K", "M", "B", "T", "Q"};
 
-    public static String format(long v) {
+    public static String compact(long v) {
         int u = 0;
         long div = 1;
         while (u < UNITS.length - 1 && v / div >= 1000) { div *= 1000; u++; }
-        String n = BigDecimal.valueOf(v).divide(BigDecimal.valueOf(div), 2, RoundingMode.DOWN)
-                .stripTrailingZeros().toPlainString();
-        return n + UNITS[u] + " " + Config.s.currencySymbol;
+        return BigDecimal.valueOf(v).divide(BigDecimal.valueOf(div), 2, RoundingMode.DOWN)
+                .stripTrailingZeros().toPlainString() + UNITS[u];
     }
+
+    public static String format(long v) { return compact(v) + " " + Config.s.currencySymbol; }
 
     /** Accepte 500, 15.5k, 250M, 1,2B. Retourne -1 si invalide. */
     public static long parse(String text) {

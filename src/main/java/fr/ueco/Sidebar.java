@@ -13,10 +13,10 @@ import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import java.util.*;
 
-/** Tableau à droite, envoyé à chaque joueur avec son propre solde. */
+/** Tableau à droite, envoyé à chaque joueur avec son propre solde et ses shards. */
 public class Sidebar {
     private static final String ID = "ueco_money";
-    private static final Map<UUID, Long> shown = new HashMap<>();
+    private static final Map<UUID, long[]> shown = new HashMap<>();
     private static int ticks;
 
     public static void forget(ServerPlayer p) { shown.remove(p.getUUID()); }
@@ -24,13 +24,16 @@ public class Sidebar {
     public static void tick(MinecraftServer server) {
         if (++ticks % 10 != 0 || !Config.s.sidebar) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            long money = Bank.touch(p).money;
-            Long old = shown.put(p.getUUID(), money);
-            if (old != null && old == money) continue;
+            Bank.Account a = Bank.touch(p);
+            long[] now = {a.money, a.shards};
+            long[] old = shown.put(p.getUUID(), now);
+            if (old != null && old[0] == now[0] && old[1] == now[1]) continue;
             if (old == null) create(p);
-            line(p, "l3", 3, " ");
-            line(p, "l2", 2, "§7Votre argent :");
-            line(p, "l1", 1, "§a§l" + Money.format(money));
+            line(p, "l5", 5, " ");
+            line(p, "l4", 4, "§7Votre argent :");
+            line(p, "l3", 3, "§a§l" + Money.format(now[0]));
+            line(p, "l2", 2, "§7Vos shards :");
+            line(p, "l1", 1, "§b§l" + Money.compact(now[1]));
             line(p, "l0", 0, "  ");
         }
     }

@@ -25,13 +25,18 @@ public class Commandes {
             }));
         }
         d.register(literal("pay").then(player().then(argument("montant", StringArgumentType.word()).executes(Commandes::pay))));
-        d.register(literal("baltop").executes(c -> {
-            var top = Bank.all().stream().sorted(Comparator.comparingLong((Bank.Account a) -> a.money).reversed()).limit(10).toList();
-            say(c, "§6§lLes plus riches");
-            for (int i = 0; i < top.size(); i++)
-                say(c, "§e" + (i + 1) + ". §f" + top.get(i).name + " §7- §a" + Money.format(top.get(i).money));
+        d.register(literal("baltop").executes(c -> { TopMenu.open(c.getSource().getPlayerOrException(), false); return 1; }));
+        d.register(literal("shardtop").executes(c -> { TopMenu.open(c.getSource().getPlayerOrException(), true); return 1; }));
+        d.register(literal("shardshop").executes(c -> { ShardShopMenu.open(c.getSource().getPlayerOrException()); return 1; }));
+        d.register(literal("shards").executes(c -> {
+            ServerPlayer p = c.getSource().getPlayerOrException();
+            p.sendSystemMessage(Component.literal("§bShards : §f" + Money.compact(Bank.touch(p).shards)));
             return 1;
         }));
+        var shardEco = literal("shardeco").requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS));
+        for (String op : new String[]{"give", "take", "set"})
+            shardEco.then(literal(op).then(player().then(argument("montant", StringArgumentType.word()).executes(c -> adminShards(c, op)))));
+        d.register(shardEco);
         d.register(literal("sellall").executes(Commandes::sellAll));
         d.register(literal("worth").executes(c -> { WorthMenu.open(c.getSource().getPlayerOrException()); return 1; }).then(literal("hand").executes(c -> {
             ItemStack s = c.getSource().getPlayerOrException().getMainHandItem();
@@ -138,6 +143,20 @@ public class Commandes {
         long eff = Prices.effectiveSell(id);
         say(c, "§a" + id + " : vente §6" + Money.format(eff) + " §a| achat §6" + Money.format(Prices.buyPrice(id)));
         if (sell && eff < amount) say(c, "§eVente plafonnée par la protection anti-abus (recettes, prix d'achat).");
+        return 1;
+    }
+
+    private static int adminShards(CommandContext<CommandSourceStack> c, String op) {
+        Bank.Account a = Bank.byName(StringArgumentType.getString(c, "joueur"));
+        long amount = Money.parse(StringArgumentType.getString(c, "montant"));
+        if (a == null || amount < 0) return fail(c, "invalid");
+        switch (op) {
+            case "give" -> a.shards = Money.plus(a.shards, amount);
+            case "take" -> { if (a.shards < amount) return fail(c, "invalid"); a.shards -= amount; }
+            default -> a.shards = amount;
+        }
+        Bank.save();
+        say(c, "§a" + a.name + " : §b" + Money.compact(a.shards) + " shards");
         return 1;
     }
 
