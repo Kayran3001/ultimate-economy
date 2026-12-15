@@ -114,7 +114,7 @@ public class Commandes {
     }
 
     private static int ecoEdit(CommandContext<CommandSourceStack> c, boolean sell) throws CommandSyntaxException {
-        String name = StringArgumentType.getString(c, "objet");
+        String name = StringArgumentType.getString(c, "objet").toLowerCase();
         String id;
         if (name.equals("hand")) {
             ItemStack held = c.getSource().getPlayerOrException().getMainHandItem();
@@ -123,12 +123,18 @@ public class Commandes {
         } else {
             id = name.contains(":") ? name : "minecraft:" + name;
         }
-        long amount = Money.parse(StringArgumentType.getString(c, "montant"));
+        String raw = StringArgumentType.getString(c, "montant");
+        boolean disable = raw.equals("-1"); // -1 : achat ou vente désactivé
+        long amount = disable ? 0 : Money.parse(raw);
         if (amount < 0 || amount > Config.s.maxTransaction) return fail(c, "invalid");
         var server = c.getSource().getServer();
         String err = Prices.edit(server, id, sell, amount);
         if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
         PricesPayload.sendAll(server);
+        if (disable) {
+            say(c, "§a" + id + " : §c" + (sell ? "invendable" : "inachetable") + " §adésormais.");
+            return 1;
+        }
         long eff = Prices.effectiveSell(id);
         say(c, "§a" + id + " : vente §6" + Money.format(eff) + " §a| achat §6" + Money.format(Prices.buyPrice(id)));
         if (sell && eff < amount) say(c, "§eVente plafonnée par la protection anti-abus (recettes, prix d'achat).");
