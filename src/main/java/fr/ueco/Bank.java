@@ -17,6 +17,7 @@ public class Bank {
         public long sold, playMinutes; // total vendu, minutes de jeu (quêtes)
         public Map<String, Long> qBase = new HashMap<>(), qMinBase = new HashMap<>();
         public Set<String> qDone = new HashSet<>();
+        public Map<String, Long> qDoneAt = new HashMap<>(); // heure de réclamation (ms)
         public String skin, skinSig; // pour afficher la tête hors ligne
     }
 

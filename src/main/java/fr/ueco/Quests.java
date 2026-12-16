@@ -101,8 +101,43 @@ public class Quests {
         };
     }
 
+    private static long resetMs() { return Math.max(1, Config.s.questResetHours) * 3_600_000L; }
+
+    /** Temps restant avant le retour d'une quête réclamée, en ms. */
+    public static long remaining(Quest q, ServerPlayer p) {
+        Long at = Bank.touch(p).qDoneAt.get(q.id);
+        return at == null ? resetMs() : Math.max(0, resetMs() - (System.currentTimeMillis() - at));
+    }
+
+    /** Remet à zéro les quêtes réclamées depuis assez longtemps. Retourne true si au moins une est revenue. */
+    public static boolean refresh(ServerPlayer p) {
+        Bank.Account a = Bank.touch(p);
+        long now = System.currentTimeMillis();
+        boolean changed = false, back = false;
+        for (Quest q : list) {
+            if (!a.qDone.contains(q.id)) continue;
+            Long at = a.qDoneAt.get(q.id);
+            if (at == null) { a.qDoneAt.put(q.id, now); changed = true; continue; }
+            if (now - at < resetMs()) continue;
+            a.qDone.remove(q.id);
+            a.qDoneAt.remove(q.id);
+            a.qBase.put(q.id, raw(q, p)); // nouveau départ
+            a.qMinBase.put(q.id, a.playMinutes);
+            notified.computeIfAbsent(p.getUUID(), k -> new HashSet<>()).remove(q.id);
+            changed = true;
+            back = true;
+        }
+        if (changed) Bank.save();
+        return back;
+    }
+
+    private static void announceReset(ServerPlayer p) {
+        p.sendSystemMessage(Component.literal("§e★ Des quêtes ont été rechargées : tapez §f/quete§e."));
+    }
+
     /** Fixe le point de départ des quêtes que le joueur n'a pas encore. */
     public static void ensure(ServerPlayer p) {
+        if (refresh(p)) announceReset(p);
         Bank.Account a = Bank.touch(p);
         boolean changed = false;
         for (Quest q : list) {
@@ -135,6 +170,7 @@ public class Quests {
         if (!ready(q, p)) return "§cQuête non terminée.";
         Bank.Account a = Bank.touch(p);
         a.qDone.add(q.id);
+        a.qDoneAt.put(q.id, System.currentTimeMillis());
         a.shards = Money.plus(a.shards, q.reward);
         Bank.save();
         p.sendSystemMessage(Component.literal("§a✔ Quête « " + q.name + " » terminée : §b+" + q.reward + " shards"));
@@ -166,6 +202,7 @@ public class Quests {
     public static void tick(MinecraftServer server) {
         if (++ticks % 200 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (refresh(p)) announceReset(p);
             Set<String> seen = notified.computeIfAbsent(p.getUUID(), k -> new HashSet<>());
             for (Quest q : list) {
                 if (ready(q, p) && seen.add(q.id))

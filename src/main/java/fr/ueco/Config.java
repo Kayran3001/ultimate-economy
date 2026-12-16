@@ -28,6 +28,7 @@ public class Config {
         public int shardIntervalSeconds = 60;
         public long shardsPerInterval = 1;
         public int shardToolUses = 5000;
+        public int questResetHours = 10; // une quête réclamée revient après ce délai
         public long shardPricePickaxe3 = 500;
         public long shardPricePickaxe5 = 700;
         public long shardPriceTreeAxe = 500;

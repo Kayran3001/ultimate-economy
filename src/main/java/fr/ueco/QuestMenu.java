@@ -48,7 +48,8 @@ public class QuestMenu extends Menu {
             long min = Math.min(q.minMinutes, Quests.minutes(q, player));
             String color = Quests.color(q.difficulty);
             if (Quests.done(q, player)) {
-                box.setItem(i, icon(Items.LIME_STAINED_GLASS_PANE, "§a✔ " + q.name, "§7Terminée", "§7Récompense reçue : §b" + q.reward + " shards"));
+                box.setItem(i, icon(Items.LIME_STAINED_GLASS_PANE, "§a✔ " + q.name, "§7Terminée", "§7Récompense reçue : §b" + q.reward + " shards",
+                        "§7Retour dans §f" + time(Quests.remaining(q, player))));
                 continue;
             }
             Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(q.icon)).orElse(Items.PAPER);
@@ -73,10 +74,15 @@ public class QuestMenu extends Menu {
         button(53, icon(Items.RED_STAINED_GLASS_PANE, "§c§lFermer"), player::closeContainer);
     }
 
+    private static String time(long ms) {
+        long min = (ms + 59_999) / 60_000;
+        return min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min";
+    }
+
     private void claim(Quests.Quest q) {
         String err = Quests.claim(q, player);
         if (err != null) { player.sendSystemMessage(net.minecraft.network.chat.Component.literal(err)); return; }
-        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+        player.level().playSound((Player) null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
         draw();
     }
 
