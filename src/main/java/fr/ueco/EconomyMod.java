@@ -18,11 +18,13 @@ public class EconomyMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> Commandes.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             Config.load();
+            Quests.load();
             Prices.load(server);
             Bank.load(server);
         });
         ServerTickEvents.END_SERVER_TICK.register(Sidebar::tick);
         ServerTickEvents.END_SERVER_TICK.register(Shards::tick);
+        ServerTickEvents.END_SERVER_TICK.register(Quests::tick);
         ToolEvents.register();
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             Sidebar.forget(handler.player);
@@ -33,6 +35,7 @@ public class EconomyMod implements ModInitializer {
             Bank.touch(handler.player);
             Sidebar.forget(handler.player);
             PricesPayload.send(handler.player);
+            Quests.ensure(handler.player);
         });
     }
 }

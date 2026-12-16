@@ -14,6 +14,9 @@ public class Bank {
         public String name;
         public long money;
         public long shards;
+        public long sold, playMinutes; // total vendu, minutes de jeu (quêtes)
+        public Map<String, Long> qBase = new HashMap<>(), qMinBase = new HashMap<>();
+        public Set<String> qDone = new HashSet<>();
         public String skin, skinSig; // pour afficher la tête hors ligne
     }
 

@@ -27,6 +27,8 @@ public class Commandes {
         d.register(literal("pay").then(player().then(argument("montant", StringArgumentType.word()).executes(Commandes::pay))));
         d.register(literal("baltop").executes(c -> { TopMenu.open(c.getSource().getPlayerOrException(), false); return 1; }));
         d.register(literal("shardtop").executes(c -> { TopMenu.open(c.getSource().getPlayerOrException(), true); return 1; }));
+        for (String n : new String[]{"quete", "quetes", "quests"})
+            d.register(literal(n).executes(c -> { QuestMenu.open(c.getSource().getPlayerOrException()); return 1; }));
         d.register(literal("shardshop").executes(c -> { ShardShopMenu.open(c.getSource().getPlayerOrException()); return 1; }));
         d.register(literal("shards").executes(c -> {
             ServerPlayer p = c.getSource().getPlayerOrException();
@@ -52,6 +54,7 @@ public class Commandes {
         eco.then(literal("reload").executes(c -> {
             try {
                 Config.load();
+                Quests.load();
                 Prices.load(c.getSource().getServer());
                 PricesPayload.sendAll(c.getSource().getServer());
                 say(c, "§aConfiguration rechargée.");
@@ -175,6 +178,9 @@ public class Commandes {
         if (sum <= 0) return fail(c, "nothing");
         if (sum > Config.s.maxTransaction || !Bank.add(Bank.touch(p), sum)) return fail(c, "limit");
         for (int i : slots) inv.set(i, ItemStack.EMPTY);
+        Bank.Account me = Bank.touch(p);
+        me.sold = Money.plus(me.sold, sum);
+        Bank.save();
         p.sendSystemMessage(Config.msg("sold", "amount", Money.format(sum)));
         return 1;
     }

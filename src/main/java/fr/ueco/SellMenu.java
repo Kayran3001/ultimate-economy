@@ -73,6 +73,9 @@ public class SellMenu extends Menu {
         // Même tick que le crédit : impossible de vendre deux fois. Les invendables restent.
         for (int i = 0; i < ZONE; i++)
             if (Prices.sellValue(box.getItem(i)) > 0) box.setItem(i, ItemStack.EMPTY);
+        Bank.Account me = Bank.touch(player);
+        me.sold = Money.plus(me.sold, sum);
+        Bank.save();
         player.sendSystemMessage(Config.msg("sold", "amount", Money.format(sum)));
         box.setItem(BALANCE, balanceIcon(player));
     }
