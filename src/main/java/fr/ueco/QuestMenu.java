@@ -82,7 +82,7 @@ public class QuestMenu extends Menu {
     private void claim(Quests.Quest q) {
         String err = Quests.claim(q, player);
         if (err != null) { player.sendSystemMessage(net.minecraft.network.chat.Component.literal(err)); return; }
-        player.level().playSound((Player) null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
         draw();
     }
 
