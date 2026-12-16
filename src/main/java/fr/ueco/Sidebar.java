@@ -25,22 +25,33 @@ public class Sidebar {
         if (++ticks % 10 != 0 || !Config.s.sidebar) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Bank.Account a = Bank.touch(p);
-            long[] now = {a.money, a.shards};
+            long rank = 1;
+            for (Bank.Account other : Bank.all()) if (other.money > a.money) rank++;
+            var quests = Quests.active(p);
+            long done = quests.stream().filter(q -> Quests.done(q, p)).count();
+            long ready = quests.stream().filter(q -> Quests.ready(q, p)).count();
+            long[] now = {a.money, a.shards, rank, done, ready, quests.size()};
             long[] old = shown.put(p.getUUID(), now);
-            if (old != null && old[0] == now[0] && old[1] == now[1]) continue;
+            if (old != null && Arrays.equals(old, now)) continue;
             if (old == null) create(p);
-            line(p, "l5", 5, " ");
-            line(p, "l4", 4, "§7Votre argent :");
-            line(p, "l3", 3, "§a§l" + Money.format(now[0]));
-            line(p, "l2", 2, "§7Vos shards :");
-            line(p, "l1", 1, "§b§l" + Money.compact(now[1]));
-            line(p, "l0", 0, "  ");
+            String rankColor = rank == 1 ? "§6" : rank == 2 ? "§f" : rank == 3 ? "§c" : "§e";
+            line(p, "l10", 10, "§f» §e§l" + p.getGameProfile().name());
+            line(p, "l9", 9, "§8§m              ");
+            line(p, "l8", 8, "§7Argent §8· " + rankColor + "#" + rank);
+            line(p, "l7", 7, "§a§l" + Money.format(now[0]));
+            line(p, "l6", 6, " ");
+            line(p, "l5", 5, "§7Shards");
+            line(p, "l4", 4, "§b§l" + Money.compact(now[1]));
+            line(p, "l3", 3, "  ");
+            line(p, "l2", 2, "§7Quêtes §8· " + (ready > 0 ? "§e★ " + ready + " à réclamer" : "§d" + done + "/" + quests.size() + " terminées"));
+            line(p, "l1", 1, "§8§m              ");
+            line(p, "l0", 0, "§8/quete §7· §8/shardshop");
         }
     }
 
     private static void create(ServerPlayer p) {
         Objective objective = new Objective(new Scoreboard(), ID, ObjectiveCriteria.DUMMY,
-                Component.literal("§6§l  ÉCONOMIE  "), ObjectiveCriteria.RenderType.INTEGER, false, BlankFormat.INSTANCE);
+                Component.literal("§6§l» ÉCONOMIE «"), ObjectiveCriteria.RenderType.INTEGER, false, BlankFormat.INSTANCE);
         p.connection.send(new ClientboundSetObjectivePacket(objective, 0));
         p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
