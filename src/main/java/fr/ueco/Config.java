@@ -28,7 +28,10 @@ public class Config {
         public int shardIntervalSeconds = 60;
         public long shardsPerInterval = 1;
         public int shardToolUses = 5000;
-        public int questResetHours = 10; // une quête réclamée revient après ce délai
+        public int questResetHours = 10; // les quêtes sont retirées au sort à ce rythme
+        public double questRewardMultiplier = 3.0; // multiplie les récompenses de quests.json
+        // une case par quête ; "*" = au hasard parmi Moyen, Difficile et Extrême
+        public List<String> questSlots = new ArrayList<>(List.of("Facile", "Facile", "Moyen", "Difficile", "*"));
         public long shardPricePickaxe3 = 500;
         public long shardPricePickaxe5 = 700;
         public long shardPriceTreeAxe = 500;

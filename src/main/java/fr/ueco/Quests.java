@@ -103,50 +103,59 @@ public class Quests {
 
     private static long resetMs() { return Math.max(1, Config.s.questResetHours) * 3_600_000L; }
 
-    /** Temps restant avant le retour d'une quête réclamée, en ms. */
-    public static long remaining(Quest q, ServerPlayer p) {
-        Long at = Bank.touch(p).qDoneAt.get(q.id);
-        return at == null ? resetMs() : Math.max(0, resetMs() - (System.currentTimeMillis() - at));
+    public static long reward(Quest q) { return Math.max(1, Math.round(q.reward * Config.s.questRewardMultiplier)); }
+
+    /** Temps restant avant le prochain tirage, en ms. */
+    public static long nextRollMs(ServerPlayer p) {
+        return Math.max(0, resetMs() - (System.currentTimeMillis() - Bank.touch(p).qRollAt));
     }
 
-    /** Remet à zéro les quêtes réclamées depuis assez longtemps. Retourne true si au moins une est revenue. */
+    /** Les quêtes du cycle en cours (celles qui existent encore dans quests.json). */
+    public static List<Quest> active(ServerPlayer p) {
+        List<Quest> out = new ArrayList<>();
+        for (String id : Bank.touch(p).qActive)
+            for (Quest q : list) if (q.id.equals(id)) out.add(q);
+        return out;
+    }
+
+    /** Tire de nouvelles quêtes si le cycle est fini. Retourne true si c'est le cas. */
     public static boolean refresh(ServerPlayer p) {
         Bank.Account a = Bank.touch(p);
         long now = System.currentTimeMillis();
-        boolean changed = false, back = false;
-        for (Quest q : list) {
-            if (!a.qDone.contains(q.id)) continue;
-            Long at = a.qDoneAt.get(q.id);
-            if (at == null) { a.qDoneAt.put(q.id, now); changed = true; continue; }
-            if (now - at < resetMs()) continue;
-            a.qDone.remove(q.id);
-            a.qDoneAt.remove(q.id);
-            a.qBase.put(q.id, raw(q, p)); // nouveau départ
-            a.qMinBase.put(q.id, a.playMinutes);
-            notified.computeIfAbsent(p.getUUID(), k -> new HashSet<>()).remove(q.id);
-            changed = true;
-            back = true;
+        if (a.qRollAt != 0 && !a.qActive.isEmpty() && now - a.qRollAt < resetMs()) return false;
+        Random rnd = new Random();
+        List<Quest> pool = new ArrayList<>(list);
+        List<Quest> picked = new ArrayList<>();
+        for (String slot : Config.s.questSlots) {
+            List<Quest> cands = new ArrayList<>();
+            for (Quest q : pool)
+                if (slot.equals("*") ? !q.difficulty.equals("Facile") : q.difficulty.equals(slot)) cands.add(q);
+            if (cands.isEmpty()) cands = new ArrayList<>(pool);
+            if (cands.isEmpty()) break;
+            Quest q = cands.get(rnd.nextInt(cands.size()));
+            picked.add(q);
+            pool.remove(q);
         }
-        if (changed) Bank.save();
-        return back;
+        a.qActive.clear();
+        a.qDone.clear();
+        a.qDoneAt.clear();
+        for (Quest q : picked) {
+            a.qActive.add(q.id);
+            a.qBase.put(q.id, raw(q, p)); // départ de la quête
+            a.qMinBase.put(q.id, a.playMinutes);
+        }
+        a.qRollAt = now;
+        notified.remove(p.getUUID());
+        Bank.save();
+        return true;
     }
 
     private static void announceReset(ServerPlayer p) {
-        p.sendSystemMessage(Component.literal("§e★ Des quêtes ont été rechargées : tapez §f/quete§e."));
+        p.sendSystemMessage(Component.literal("§e★ De nouvelles quêtes sont disponibles : tapez §f/quete§e."));
     }
 
-    /** Fixe le point de départ des quêtes que le joueur n'a pas encore. */
     public static void ensure(ServerPlayer p) {
         if (refresh(p)) announceReset(p);
-        Bank.Account a = Bank.touch(p);
-        boolean changed = false;
-        for (Quest q : list) {
-            if (a.qBase.containsKey(q.id)) continue;
-            a.qBase.put(q.id, raw(q, p));
-            a.qMinBase.put(q.id, a.playMinutes);
-            changed = true;
-        }
-        if (changed) Bank.save();
     }
 
     public static long progress(Quest q, ServerPlayer p) {
@@ -171,9 +180,9 @@ public class Quests {
         Bank.Account a = Bank.touch(p);
         a.qDone.add(q.id);
         a.qDoneAt.put(q.id, System.currentTimeMillis());
-        a.shards = Money.plus(a.shards, q.reward);
+        a.shards = Money.plus(a.shards, reward(q));
         Bank.save();
-        p.sendSystemMessage(Component.literal("§a✔ Quête « " + q.name + " » terminée : §b+" + q.reward + " shards"));
+        p.sendSystemMessage(Component.literal("§a✔ Quête « " + q.name + " » terminée : §b+" + reward(q) + " shards"));
         return null;
     }
 
@@ -204,7 +213,7 @@ public class Quests {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (refresh(p)) announceReset(p);
             Set<String> seen = notified.computeIfAbsent(p.getUUID(), k -> new HashSet<>());
-            for (Quest q : list) {
+            for (Quest q : active(p)) {
                 if (ready(q, p) && seen.add(q.id))
                     p.sendSystemMessage(Component.literal("§e★ Quête terminée : §f" + q.name + " §e- tapez §f/quete §epour réclamer."));
             }
