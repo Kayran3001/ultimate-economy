@@ -49,19 +49,16 @@ public class QuestMenu extends Menu {
                 continue;
             }
             long prog = Math.min(q.amount, Quests.progress(q, player));
-            long min = Math.min(q.minMinutes, Quests.minutes(q, player));
             String color = Quests.color(q.difficulty);
             Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(q.icon)).orElse(Items.PAPER);
             int filled = (int) (10 * prog / Math.max(1, q.amount));
             boolean ready = Quests.ready(q, player);
-            String status = ready ? "§e§lCliquer pour réclamer"
-                    : prog >= q.amount ? "§7Encore " + (q.minMinutes - min) + " min de jeu" : "§8En cours";
+            String status = ready ? "§e§lCliquer pour réclamer" : "§8En cours";
             String progress = q.type.equals("SELL") ? Money.compact(prog) + " / " + Money.compact(q.amount) : prog + " / " + q.amount;
             button(SLOTS[i], label(new ItemStack(item), color + "§l" + q.name,
                     "§7Difficulté : " + color + q.difficulty,
                     "§7Objectif : §f" + Quests.objective(q),
                     "§7Progression : §a" + "■".repeat(filled) + "§8" + "■".repeat(10 - filled) + " §f" + progress,
-                    "§7Temps de jeu : §f" + min + " / " + q.minMinutes + " min",
                     "§7Récompense : §b" + reward + " shards", status), () -> claim(q));
         }
         box.setItem(40, icon(Items.CLOCK, "§eNouvelles quêtes dans §f" + time(Quests.nextRollMs(player)),

@@ -171,7 +171,7 @@ public class Quests {
     public static boolean done(Quest q, ServerPlayer p) { return Bank.touch(p).qDone.contains(q.id); }
 
     public static boolean ready(Quest q, ServerPlayer p) {
-        return !done(q, p) && progress(q, p) >= q.amount && minutes(q, p) >= q.minMinutes;
+        return !done(q, p) && progress(q, p) >= q.amount;
     }
 
     /** null si réussi, sinon le message d'erreur. */
