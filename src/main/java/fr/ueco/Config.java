@@ -25,6 +25,7 @@ public class Config {
         public boolean sellAllKeepHotbar = true;
         public long potionBuyPrice = 100_000;
         public boolean sidebar = true;
+        public boolean nameTags = true; // argent et shards au-dessus des têtes
         public int shardIntervalSeconds = 60;
         public long shardsPerInterval = 1;
         public int shardToolUses = 5000;

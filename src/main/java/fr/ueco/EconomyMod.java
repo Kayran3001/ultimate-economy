@@ -25,10 +25,12 @@ public class EconomyMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Sidebar::tick);
         ServerTickEvents.END_SERVER_TICK.register(Shards::tick);
         ServerTickEvents.END_SERVER_TICK.register(Quests::tick);
+        ServerTickEvents.END_SERVER_TICK.register(NameTags::tick);
         ToolEvents.register();
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             Sidebar.forget(handler.player);
             Shards.forget(handler.player);
+            NameTags.leave(handler.player, server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> Bank.save());
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -36,6 +38,7 @@ public class EconomyMod implements ModInitializer {
             Sidebar.forget(handler.player);
             PricesPayload.send(handler.player);
             Quests.ensure(handler.player);
+            NameTags.join(handler.player, server);
         });
     }
 }
