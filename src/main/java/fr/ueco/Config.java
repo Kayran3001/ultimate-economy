@@ -36,6 +36,8 @@ public class Config {
         public long shardPricePickaxe3 = 500;
         public long shardPricePickaxe5 = 700;
         public long shardPriceTreeAxe = 500;
+        public long shardPricePickaxe3Eff = 1000;
+        public long shardPricePickaxe5Eff = 1500;
     }
 
     public static Settings s = new Settings();

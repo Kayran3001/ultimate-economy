@@ -30,7 +30,7 @@ public class ShardShopMenu extends Menu {
     }
 
     private ItemStack product(SpecialTools.Kind k) {
-        return label(SpecialTools.create(k, Config.s.shardToolUses), k.title,
+        return label(SpecialTools.create(k, Config.s.shardToolUses, player.level().registryAccess()), k.title,
                 "§7" + k.desc, "§7Utilisations : §e" + Config.s.shardToolUses,
                 "§7Prix : §b" + Money.compact(k.price()) + " shards");
     }
@@ -41,7 +41,7 @@ public class ShardShopMenu extends Menu {
         box.setItem(49, shardIcon(player));
         button(53, icon(Items.RED_STAINED_GLASS_PANE, "§c§lFermer"), player::closeContainer);
         if (selected == null) {
-            int[] slots = {20, 22, 24};
+            int[] slots = {20, 22, 24, 30, 32};
             SpecialTools.Kind[] kinds = SpecialTools.Kind.values();
             for (int i = 0; i < kinds.length; i++) {
                 SpecialTools.Kind k = kinds[i];
@@ -67,7 +67,7 @@ public class ShardShopMenu extends Menu {
         }
         a.shards -= k.price();
         Bank.save();
-        player.getInventory().placeItemBackInInventory(SpecialTools.create(k, Config.s.shardToolUses));
+        player.getInventory().placeItemBackInInventory(SpecialTools.create(k, Config.s.shardToolUses, player.level().registryAccess()));
         player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a✔ Achat : " + k.title + " §apour §b" + Money.compact(k.price()) + " shards"));
         selected = null; // retour à la liste : pas de double achat
         draw();
