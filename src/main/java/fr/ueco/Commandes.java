@@ -1,6 +1,7 @@
 package fr.ueco;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -29,6 +30,10 @@ public class Commandes {
         d.register(literal("shardtop").executes(c -> { TopMenu.open(c.getSource().getPlayerOrException(), true); return 1; }));
         for (String n : new String[]{"quete", "quetes", "quests"})
             d.register(literal(n).executes(c -> { QuestMenu.open(c.getSource().getPlayerOrException()); return 1; }));
+        d.register(literal("ah").executes(c -> { AuctionMenu.open(c.getSource().getPlayerOrException()); return 1; })
+                .then(literal("sell").then(argument("prix", StringArgumentType.word()).executes(c -> ahSell(c, -1))
+                        .then(argument("quantite", IntegerArgumentType.integer(1))
+                                .executes(c -> ahSell(c, IntegerArgumentType.getInteger(c, "quantite")))))));
         d.register(literal("shardshop").executes(c -> { ShardShopMenu.open(c.getSource().getPlayerOrException()); return 1; }));
         d.register(literal("shards").executes(c -> {
             ServerPlayer p = c.getSource().getPlayerOrException();
@@ -160,6 +165,29 @@ public class Commandes {
         }
         Bank.save();
         say(c, "§a" + a.name + " : §b" + Money.compact(a.shards) + " shards");
+        return 1;
+    }
+
+    /** /ah sell <prix> [quantité] : prix total pour la quantité mise en vente (toute la pile par défaut). */
+    private static int ahSell(CommandContext<CommandSourceStack> c, int qty) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) { c.getSource().sendFailure(Component.literal("§cTenez l'objet à vendre dans votre main.")); return 0; }
+        long price = Money.parse(StringArgumentType.getString(c, "prix"));
+        if (price <= 0) return fail(c, "invalid");
+        if (qty > held.getCount()) {
+            c.getSource().sendFailure(Component.literal("§cVous n'avez que " + held.getCount() + " objet(s) en main."));
+            return 0;
+        }
+        int amount = qty < 0 ? held.getCount() : qty;
+        ItemStack part = held.copy();
+        part.setCount(amount);
+        String err = Auction.list(p.getUUID(), p.getGameProfile().name(), part, price);
+        if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+        held.shrink(amount); // retiré seulement après l'enregistrement de l'annonce
+        say(c, "§a✔ En vente : §f" + amount + "x " + part.getHoverName().getString() + " §apour §6" + Money.format(price));
+        long shop = Money.times(Prices.buyPrice(Prices.id(part.getItem())), amount);
+        if (shop > 0) say(c, "§7Prix boutique pour cette quantité : §f" + Money.format(shop));
         return 1;
     }
 

@@ -25,6 +25,9 @@ public class Config {
         public boolean sellAllKeepHotbar = true;
         public long potionBuyPrice = 100_000;
         public boolean sidebar = true;
+        public int ahMaxListings = 20;          // annonces par joueur
+        public int ahDurationHours = 48;         // durée d'une annonce
+        public int ahMinPercentOfShopBuy = 0;    // 0 = prix libre ; 100 = jamais moins cher que la boutique
         public boolean nameTags = true; // argent et shards au-dessus des têtes
         public int shardIntervalSeconds = 60;
         public long shardsPerInterval = 1;
