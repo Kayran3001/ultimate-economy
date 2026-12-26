@@ -211,6 +211,7 @@ public class Quests {
     public static void tick(MinecraftServer server) {
         if (++ticks % 200 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p instanceof fr.ueco.bot.BotPlayer) continue;
             if (refresh(p)) announceReset(p);
             Set<String> seen = notified.computeIfAbsent(p.getUUID(), k -> new HashSet<>());
             for (Quest q : active(p)) {

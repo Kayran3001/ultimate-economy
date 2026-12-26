@@ -28,6 +28,13 @@ public class Config {
         public int ahMaxListings = 20;          // annonces par joueur
         public int ahDurationHours = 48;         // durée d'une annonce
         public int ahMinPercentOfShopBuy = 0;    // 0 = prix libre ; 100 = jamais moins cher que la boutique
+        public boolean botInfiniteFood = true;            // un bot sans nourriture ne meurt pas de faim
+        public int botSellPercentOfShopBuy = 110;         // prix des bots à l'hôtel des ventes, en % du prix boutique
+        public int botBuyMaxPercentOfShop = 150;          // un bot achète jusqu'à ce % du prix boutique
+        public long botBuyBudgetPerHour = 200_000;        // dépense maximale d'un bot par heure
+        public int botMaxPurchasesPerHour = 3;
+        public List<String> botNames = new ArrayList<>(List.of("Lucas", "Emma", "Hugo", "Chloe", "Nathan", "Lea",
+                "Louis", "Manon", "Jules", "Camille", "Gabriel", "Ines", "Arthur", "Sarah", "Noah", "Zoe"));
         public boolean nameTags = true; // argent et shards au-dessus des têtes
         public int shardIntervalSeconds = 60;
         public long shardsPerInterval = 1;

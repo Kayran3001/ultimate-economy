@@ -126,6 +126,22 @@ public class Auction {
         return null;
     }
 
+    /** Achat par un bot : retourne l'annonce achetée (à donner au bot) ou null. */
+    public static Listing buyAs(UUID buyer, String buyerName, String id) {
+        Listing l = find(id);
+        if (l == null || l.stack.isEmpty() || expired(l) || l.seller.equals(buyer.toString())) return null;
+        Bank.Account from = account(buyer, buyerName);
+        Bank.Account to = account(UUID.fromString(l.seller), l.sellerName);
+        if (!Bank.transfer(from, to, l.price)) return null;
+        listings.remove(l);
+        save();
+        ServerPlayer seller = server.getPlayerList().getPlayer(UUID.fromString(l.seller));
+        if (seller != null)
+            seller.sendSystemMessage(Component.literal("§a✔ " + buyerName + " a acheté §f" + l.stack.getCount() + "x "
+                    + l.stack.getHoverName().getString() + " §apour §6" + Money.format(l.price)));
+        return l;
+    }
+
     /** Retire une annonce (en cours ou expirée) et rend l'objet à son vendeur. */
     public static String cancel(ServerPlayer p, String id) {
         Listing l = find(id);

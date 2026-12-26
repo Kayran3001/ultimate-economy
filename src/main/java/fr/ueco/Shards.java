@@ -18,6 +18,7 @@ public class Shards {
         int interval = Math.max(20, Config.s.shardIntervalSeconds * 20);
         boolean any = false;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p instanceof fr.ueco.bot.BotPlayer) continue;
             if (minuteTicks.merge(p.getUUID(), 1, Integer::sum) >= 1200) {
                 minuteTicks.put(p.getUUID(), 0);
                 Bank.touch(p).playMinutes++;

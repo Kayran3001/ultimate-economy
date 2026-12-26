@@ -24,6 +24,7 @@ public class Sidebar {
     public static void tick(MinecraftServer server) {
         if (++ticks % 10 != 0 || !Config.s.sidebar) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p instanceof fr.ueco.bot.BotPlayer) continue;
             Bank.Account a = Bank.touch(p);
             long rank = 1;
             for (Bank.Account other : Bank.all()) if (other.money > a.money) rank++;
