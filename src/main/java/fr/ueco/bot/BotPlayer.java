@@ -63,6 +63,17 @@ public class BotPlayer extends ServerPlayer {
 
     @Override
     public void tick() {
+        // les « touches » (avancer, sauter) doivent être posées avant que le joueur ne bouge
+        if (errorPause > 0) {
+            errorPause--;
+        } else {
+            try {
+                brain.tick();
+            } catch (RuntimeException e) {
+                EconomyMod.LOG.error("Erreur du bot {}", getGameProfile().name(), e);
+                errorPause = 200;
+            }
+        }
         if (level().getServer().getTickCount() % 10 == 0) {
             connection.resetPosition();
             level().getChunkSource().move(this);
@@ -72,13 +83,6 @@ public class BotPlayer extends ServerPlayer {
             doTick();
         } catch (NullPointerException ignored) {
             // un joueur sans client peut déclencher des cas que le jeu ne prévoit pas
-        }
-        if (errorPause > 0) { errorPause--; return; }
-        try {
-            brain.tick();
-        } catch (RuntimeException e) {
-            EconomyMod.LOG.error("Erreur du bot {}", getGameProfile().name(), e);
-            errorPause = 200;
         }
     }
 

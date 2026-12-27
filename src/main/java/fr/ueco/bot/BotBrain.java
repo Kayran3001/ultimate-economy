@@ -34,6 +34,7 @@ public class BotBrain {
     private Mode mode = Mode.IDLE;
     private int modeTicks, idleTicks = 40, noReach, produced;
     private boolean fighting, wanderFar;
+    private String note = "";
     private long nextSell, nextBuy;
 
     // minage
@@ -56,7 +57,8 @@ public class BotBrain {
 
     public String status() {
         return mode.name() + (bot.home != null ? " | maison " + bot.home.toShortString() : " | pas de maison")
-                + " | position " + bot.blockPosition().toShortString();
+                + " | position " + bot.blockPosition().toShortString()
+                + "\n§7Déplacement : §f" + nav.describe() + (note.isEmpty() ? "" : "\n§7Dernier souci : §e" + note);
     }
 
     // ------------------------------------------------------------------ boucle
@@ -258,10 +260,11 @@ public class BotBrain {
     private boolean tickWander(ServerLevel level) {
         if (!nav.hasGoal()) {
             BlockPos g = randomGoal(level, 10, 28);
-            if (g == null) return true;
+            if (g == null) { note = "zone d'errance non chargée"; return true; }
             nav.setGoal(g);
         }
         BotNav.State st = nav.tick();
+        if (st == BotNav.State.FAILED) note = "marche bloquée";
         return st == BotNav.State.ARRIVED || st == BotNav.State.FAILED;
     }
 
@@ -293,7 +296,7 @@ public class BotBrain {
     private boolean tickWood(ServerLevel level) {
         if (logs.isEmpty()) {
             List<BlockPos> tree = findTree(level);
-            if (tree == null) { wanderFar = true; return true; }
+            if (tree == null) { note = "aucun arbre naturel à 16 blocs"; wanderFar = true; return true; }
             logs = tree;
             nav.stop();
         }
@@ -314,7 +317,7 @@ public class BotBrain {
         }
         if (!nav.hasGoal()) nav.setGoal(lowest(logs));
         BotNav.State st = nav.tick();
-        if (st == BotNav.State.FAILED) { blacklist.add(lowest(logs)); logs.clear(); return true; }
+        if (st == BotNav.State.FAILED) { note = "arbre inaccessible"; blacklist.add(lowest(logs)); logs.clear(); return true; }
         if (st == BotNav.State.ARRIVED && ++noReach > 2) { logs.clear(); return true; } // il reste des troncs trop hauts
         return false;
     }
@@ -415,7 +418,7 @@ public class BotBrain {
         if (!BotInv.hasPickaxe(bot)) return true;
         if (mineTarget == null || !minable(level.getBlockState(mineTarget))) {
             mineTarget = findMineTarget(level);
-            if (mineTarget == null) { wanderFar = true; return true; }
+            if (mineTarget == null) { note = "aucune pierre ni minerai visible"; wanderFar = true; return true; }
             nav.stop();
         }
         if (reachable(mineTarget)) {

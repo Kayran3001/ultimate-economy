@@ -43,6 +43,14 @@ public class BotNav {
         computePath();
     }
 
+    private boolean direct;
+
+    public String describe() {
+        if (goal == null) return "aucune destination";
+        return (direct ? "marche directe" : "chemin de " + (path == null ? 0 : path.getNodeCount()) + " étapes")
+                + " vers " + goal.toShortString();
+    }
+
     private void computePath() {
         ServerLevel level = bot.level();
         if (proxy == null || proxyLevel != level) {
@@ -51,24 +59,51 @@ public class BotNav {
         }
         path = null;
         node = 0;
-        if (proxy == null || goal == null) return;
-        proxy.snapTo(bot.getX(), bot.getY(), bot.getZ(), 0.0F, 0.0F);
-        path = proxy.getNavigation().createPath(goal, 1);
-        if (path != null && path.getNodeCount() > 0) {
-            Node end = path.getNode(path.getNodeCount() - 1);
-            // un chemin qui finit loin de la cible ne sert à rien
-            if (Vec3.atCenterOf(goal).distanceToSqr(end.x + 0.5, end.y, end.z + 0.5) > 9.0) path = null;
+        if (proxy != null && goal != null) {
+            proxy.snapTo(bot.getX(), bot.getY(), bot.getZ(), 0.0F, 0.0F);
+            proxy.setOnGround(true); // sans ça, le jeu refuse de calculer un chemin
+            path = proxy.getNavigation().createPath(goal, 1);
+            if (path != null && path.getNodeCount() > 0) {
+                Node end = path.getNode(path.getNodeCount() - 1);
+                // un chemin qui finit loin de la cible ne sert à rien
+                if (Vec3.atCenterOf(goal).distanceToSqr(end.x + 0.5, end.y, end.z + 0.5) > 9.0) path = null;
+            }
         }
+        direct = path == null; // en dernier recours : marcher droit vers la cible
+    }
+
+    private void steer(double dx, double dz, boolean stepUp, boolean sprint) {
+        float yaw = (float) (Mth.atan2(dz, dx) * 57.29577951308232) - 90.0F;
+        bot.setYRot(yaw);
+        bot.setYHeadRot(yaw);
+        bot.setXRot(0.0F);
+        bot.zza = 1.0F;
+        bot.setSprinting(sprint);
+        if (bot.isInWater()) bot.setJumping(true);
+        else {
+            bot.setJumping(false);
+            if (bot.onGround() && (stepUp || bot.horizontalCollision)) bot.jumpFromGround();
+        }
+    }
+
+    private State tickDirect() {
+        Vec3 g = Vec3.atBottomCenterOf(goal);
+        double dx = g.x - bot.getX(), dz = g.z - bot.getZ();
+        if (Math.sqrt(dx * dx + dz * dz) < 1.8 && Math.abs(g.y - bot.getY()) < 3.5) { stop(); return State.ARRIVED; }
+        steer(dx, dz, g.y > bot.getY() + 0.6, false);
+        if (bot.tickCount % 20 == 0) {
+            Vec3 pos = bot.position();
+            stuckTicks = pos.distanceToSqr(lastPos) < 0.04 ? stuckTicks + 1 : 0;
+            lastPos = pos;
+            if (stuckTicks >= 3) { stop(); return State.FAILED; }
+        }
+        return State.MOVING;
     }
 
     public State tick() {
         if (goal == null) return State.IDLE;
-        if (path == null) {
-            if (++repaths > 3) { stop(); return State.FAILED; }
-            computePath();
-            if (path == null) { stop(); return State.FAILED; }
-        }
-        if (node >= path.getNodeCount()) { stop(); return State.ARRIVED; }
+        if (direct) return tickDirect();
+        if (path == null || node >= path.getNodeCount()) { stop(); return State.ARRIVED; }
 
         Node n = path.getNode(node);
         double tx = n.x + 0.5, tz = n.z + 0.5;
@@ -78,17 +113,7 @@ public class BotNav {
             node++;
             return State.MOVING;
         }
-        float yaw = (float) (Mth.atan2(dz, dx) * 57.29577951308232) - 90.0F;
-        bot.setYRot(yaw);
-        bot.setYHeadRot(yaw);
-        bot.setXRot(0.0F);
-        bot.zza = 1.0F;
-        bot.setSprinting(path.getNodeCount() - node > 6);
-        if (bot.isInWater()) bot.setJumping(true);
-        else {
-            bot.setJumping(false);
-            if (bot.onGround() && (n.y > bot.getY() + 0.6 || bot.horizontalCollision)) bot.jumpFromGround();
-        }
+        steer(dx, dz, n.y > bot.getY() + 0.6, path.getNodeCount() - node > 6);
 
         // coincé : on recalcule, puis on abandonne
         if (bot.tickCount % 20 == 0) {
