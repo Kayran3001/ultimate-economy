@@ -66,6 +66,7 @@ public class BotBrain {
     public void tick() {
         ServerLevel level = bot.level();
         if (!bot.isAlive() || bot.isSleeping()) return;
+        if (escape(level)) return;
         if (bot.tickCount % 20 == 0) housekeeping(level);
         if (fight(level)) return;
 
@@ -182,6 +183,25 @@ public class BotBrain {
             }
             return;
         }
+    }
+
+    private boolean escaping;
+
+    /** Dans la lave ou en feu : on saute et on file vers la case sûre la plus proche. */
+    private boolean escape(ServerLevel level) {
+        boolean danger = bot.isInLava() || (bot.isOnFire() && !bot.isInWater());
+        if (!danger) {
+            if (escaping) { escaping = false; bot.setJumping(false); bot.zza = 0; }
+            return false;
+        }
+        escaping = true;
+        nav.stop();
+        mining = null;
+        BlockPos safe = BotPathfinder.safeSpot(level, bot.blockPosition(), 6);
+        bot.setJumping(true);
+        if (safe != null) nav.walkToward(Vec3.atBottomCenterOf(safe));
+        note = "a fui un danger (lave ou feu)";
+        return true;
     }
 
     private boolean fight(ServerLevel level) {
@@ -315,7 +335,7 @@ public class BotBrain {
             digBlock(near);
             return false;
         }
-        if (!nav.hasGoal()) nav.setGoal(lowest(logs));
+        if (!nav.hasGoal()) nav.setGoal(lowest(logs), 3.2);
         BotNav.State st = nav.tick();
         if (st == BotNav.State.FAILED) { note = "arbre inaccessible"; blacklist.add(lowest(logs)); logs.clear(); return true; }
         if (st == BotNav.State.ARRIVED && ++noReach > 2) { logs.clear(); return true; } // il reste des troncs trop hauts
@@ -407,7 +427,7 @@ public class BotBrain {
             BlockPos p = c.offset(dx, dy, dz);
             if (blacklist.contains(p) || !level.hasChunkAt(p)) continue;
             BlockState s = level.getBlockState(p);
-            if (!minable(s) || !exposed(level, p)) continue;
+            if (!minable(s) || !exposed(level, p) || (dx == 0 && dz == 0 && dy < 0)) continue;
             double score = p.distSqr(c) - (isOre(s) ? 150 : 0);
             if (score < bestScore) { bestScore = score; best = p; }
         }
@@ -430,7 +450,7 @@ public class BotBrain {
             }
             return false;
         }
-        if (!nav.hasGoal()) nav.setGoal(mineTarget);
+        if (!nav.hasGoal()) nav.setGoal(mineTarget, 3.2);
         BotNav.State st = nav.tick();
         if (st == BotNav.State.FAILED || (st == BotNav.State.ARRIVED && ++noReach > 2)) {
             blacklist.add(mineTarget);
@@ -487,7 +507,7 @@ public class BotBrain {
             }
             return false;
         }
-        if (!nav.hasGoal()) nav.setGoal(cropTarget);
+        if (!nav.hasGoal()) nav.setGoal(cropTarget, 2.6);
         BotNav.State st = nav.tick();
         if (st == BotNav.State.FAILED || (st == BotNav.State.ARRIVED && ++noReach > 2)) {
             blacklist.add(cropTarget);
@@ -543,7 +563,7 @@ public class BotBrain {
     private boolean tickBuild(ServerLevel level) {
         if (plan == null || buildCenter == null) return true;
         if (Vec3.atBottomCenterOf(buildCenter).distanceToSqr(bot.position()) > 1.5) {
-            if (!nav.hasGoal()) nav.setGoal(buildCenter);
+            if (!nav.hasGoal()) nav.setGoal(buildCenter, 1.3);
             BotNav.State st = nav.tick();
             return st == BotNav.State.FAILED;
         }

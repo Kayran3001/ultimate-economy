@@ -3,73 +3,61 @@ package fr.ueco.bot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.pathfinder.Node;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
+import java.util.List;
 
-/** Déplacement : le chemin est calculé par le pathfinding d'un zombie invisible, le bot le suit comme un joueur. */
+/** Déplacement : suit un chemin sûr calculé par BotPathfinder, comme un joueur qui appuie sur les touches. */
 public class BotNav {
     public enum State { IDLE, MOVING, ARRIVED, FAILED }
 
     private final BotPlayer bot;
-    private Mob proxy;
-    private ServerLevel proxyLevel;
-    private Path path;
+    private List<BlockPos> path;
     private int node, stuckTicks, repaths;
     private BlockPos goal;
+    private double reach = 1.5;
+    private boolean failed;
     private Vec3 lastPos = Vec3.ZERO;
 
     public BotNav(BotPlayer bot) { this.bot = bot; }
 
     public boolean hasGoal() { return goal != null; }
 
-    public BlockPos goal() { return goal; }
+    public String describe() {
+        if (goal == null) return "aucune destination";
+        return failed ? "aucun chemin sûr vers " + goal.toShortString()
+                : "chemin de " + (path == null ? 0 : path.size()) + " étapes vers " + goal.toShortString();
+    }
 
     public void stop() {
         goal = null;
         path = null;
+        failed = false;
         bot.zza = 0;
         bot.xxa = 0;
         bot.setSprinting(false);
     }
 
-    public void setGoal(BlockPos target) {
+    public void setGoal(BlockPos target) { setGoal(target, 1.5); }
+
+    /** reach : distance (en blocs, depuis les yeux) à laquelle on considère être arrivé. */
+    public void setGoal(BlockPos target, double reach) {
         goal = target;
+        this.reach = reach;
         repaths = 0;
         stuckTicks = 0;
-        computePath();
+        compute();
     }
 
-    private boolean direct;
-
-    public String describe() {
-        if (goal == null) return "aucune destination";
-        return (direct ? "marche directe" : "chemin de " + (path == null ? 0 : path.getNodeCount()) + " étapes")
-                + " vers " + goal.toShortString();
-    }
-
-    private void computePath() {
+    private void compute() {
         ServerLevel level = bot.level();
-        if (proxy == null || proxyLevel != level) {
-            proxy = EntityType.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
-            proxyLevel = level;
-        }
-        path = null;
+        path = BotPathfinder.find(level, bot.blockPosition(), goal, reach);
         node = 0;
-        if (proxy != null && goal != null) {
-            proxy.snapTo(bot.getX(), bot.getY(), bot.getZ(), 0.0F, 0.0F);
-            proxy.setOnGround(true); // sans ça, le jeu refuse de calculer un chemin
-            path = proxy.getNavigation().createPath(goal, 1);
-            if (path != null && path.getNodeCount() > 0) {
-                Node end = path.getNode(path.getNodeCount() - 1);
-                // un chemin qui finit loin de la cible ne sert à rien
-                if (Vec3.atCenterOf(goal).distanceToSqr(end.x + 0.5, end.y, end.z + 0.5) > 9.0) path = null;
-            }
-        }
-        direct = path == null; // en dernier recours : marcher droit vers la cible
+        failed = path == null;
+    }
+
+    /** Avance tout droit vers un point, sans chemin : seulement pour sortir de la lave ou du feu. */
+    public void walkToward(Vec3 t) {
+        steer(t.x - bot.getX(), t.z - bot.getZ(), t.y > bot.getY() + 0.6, false);
     }
 
     private void steer(double dx, double dz, boolean stepUp, boolean sprint) {
@@ -79,41 +67,38 @@ public class BotNav {
         bot.setXRot(0.0F);
         bot.zza = 1.0F;
         bot.setSprinting(sprint);
-        if (bot.isInWater()) bot.setJumping(true);
+        if (bot.isInWater() || bot.isInLava()) bot.setJumping(true);
         else {
             bot.setJumping(false);
             if (bot.onGround() && (stepUp || bot.horizontalCollision)) bot.jumpFromGround();
         }
     }
 
-    private State tickDirect() {
-        Vec3 g = Vec3.atBottomCenterOf(goal);
-        double dx = g.x - bot.getX(), dz = g.z - bot.getZ();
-        if (Math.sqrt(dx * dx + dz * dz) < 1.8 && Math.abs(g.y - bot.getY()) < 3.5) { stop(); return State.ARRIVED; }
-        steer(dx, dz, g.y > bot.getY() + 0.6, false);
-        if (bot.tickCount % 20 == 0) {
-            Vec3 pos = bot.position();
-            stuckTicks = pos.distanceToSqr(lastPos) < 0.04 ? stuckTicks + 1 : 0;
-            lastPos = pos;
-            if (stuckTicks >= 3) { stop(); return State.FAILED; }
-        }
-        return State.MOVING;
-    }
-
     public State tick() {
         if (goal == null) return State.IDLE;
-        if (direct) return tickDirect();
-        if (path == null || node >= path.getNodeCount()) { stop(); return State.ARRIVED; }
+        if (failed) { stop(); return State.FAILED; }
+        if (path == null || node >= path.size()) { stop(); return State.ARRIVED; }
 
-        Node n = path.getNode(node);
-        double tx = n.x + 0.5, tz = n.z + 0.5;
-        double dx = tx - bot.getX(), dz = tz - bot.getZ();
+        BlockPos n = path.get(node);
+        double dx = n.getX() + 0.5 - bot.getX(), dz = n.getZ() + 0.5 - bot.getZ();
         double dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 0.45 && Math.abs(n.y - bot.getY()) < 1.6) {
+        if (dist < 0.4 && Math.abs(n.getY() - bot.getY()) < 1.3) {
             node++;
             return State.MOVING;
         }
-        steer(dx, dz, n.y > bot.getY() + 0.6, path.getNodeCount() - node > 6);
+
+        // on ne fait jamais un pas dans la lave, le feu ou le vide, même si le monde a changé depuis le calcul
+        if (bot.onGround() && bot.tickCount % 2 == 0 && dist > 0.01) {
+            Vec3 ahead = bot.position().add(dx / dist * 0.9, 0, dz / dist * 0.9);
+            if (BotPathfinder.dangerous(bot.level(), BlockPos.containing(ahead.x, bot.getY() + 0.05, ahead.z))) {
+                if (++repaths > 3) { stop(); return State.FAILED; }
+                bot.zza = 0;
+                compute();
+                return State.MOVING;
+            }
+        }
+
+        steer(dx, dz, n.getY() > bot.getY() + 0.6, path.size() - node > 6);
 
         // coincé : on recalcule, puis on abandonne
         if (bot.tickCount % 20 == 0) {
@@ -123,7 +108,7 @@ public class BotNav {
             if (stuckTicks >= 2) {
                 stuckTicks = 0;
                 if (++repaths > 3) { stop(); return State.FAILED; }
-                computePath();
+                compute();
             }
         }
         return State.MOVING;
