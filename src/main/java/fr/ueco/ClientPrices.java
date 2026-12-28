@@ -32,6 +32,15 @@ public class ClientPrices {
         return base;
     }
 
+    /** Valeur de vente de tout ce qu'il y a dans une shulker box. */
+    private static long contents(ItemStack s) {
+        long total = 0;
+        var box = s.get(DataComponents.CONTAINER);
+        if (box != null)
+            for (ItemStack in : box.nonEmptyItems()) total = Money.plus(total, Money.times(value(in), in.getCount()));
+        return total;
+    }
+
     public static void tooltip(ItemStack s, List<Component> lines) {
         if (items.isEmpty() || s.isEmpty()) return;
         long v = value(s);
@@ -41,6 +50,9 @@ public class ClientPrices {
             String pile = s.getCount() > 1 ? " §7(x" + s.getCount() + " : §6" + Money.format(Money.times(v, s.getCount())) + "§7)" : "";
             lines.add(Component.literal("§7Vente : §6" + Money.format(v) + pile));
         }
+        var box = s.get(DataComponents.CONTAINER);
+        if (box != null && box.nonEmptyItems().iterator().hasNext())
+            lines.add(Component.literal("§7Contenu : §6" + Money.format(contents(s)) + " §8(vente)"));
         long[] p = items.get(Prices.id(s.getItem()));
         if (p != null && p[1] > 0) lines.add(Component.literal("§7Achat : §6" + Money.format(p[1])));
     }
