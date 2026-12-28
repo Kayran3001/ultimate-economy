@@ -17,7 +17,7 @@ public class NameTags {
     private static final Map<UUID, String> last = new HashMap<>();
     private static int ticks;
 
-    private static String text(Bank.Account a) { return Money.format(a.money) + "|" + Money.compact(a.shards); }
+    private static String text(Bank.Account a) { return Rank.tag(a) + "|" + Money.format(a.money) + "|" + Money.compact(a.shards); }
 
     private static PlayerTeam team(ServerPlayer p) {
         PlayerTeam t = teams.computeIfAbsent(p.getUUID(), id -> {
@@ -26,7 +26,7 @@ public class NameTags {
             return n;
         });
         Bank.Account a = Bank.touch(p);
-        t.setPlayerPrefix(Component.literal("§a" + Money.format(a.money) + " §f"));
+        t.setPlayerPrefix(Component.literal(Rank.tag(a) + " §a" + Money.format(a.money) + " §f"));
         t.setPlayerSuffix(Component.literal(" §b" + Money.compact(a.shards) + " shards"));
         last.put(p.getUUID(), text(a));
         return t;

@@ -34,6 +34,8 @@ public class Commandes {
                 .then(literal("sell").then(argument("prix", StringArgumentType.word()).executes(c -> ahSell(c, -1))
                         .then(argument("quantite", IntegerArgumentType.integer(1))
                                 .executes(c -> ahSell(c, IntegerArgumentType.getInteger(c, "quantite")))))));
+        for (String n : new String[]{"adminpanel", "ap"})
+            d.register(literal(n).executes(c -> { AdminMenu.open(c.getSource().getPlayerOrException()); return 1; }));
         d.register(literal("shardshop").executes(c -> { ShardShopMenu.open(c.getSource().getPlayerOrException()); return 1; }));
         d.register(literal("shards").executes(c -> {
             ServerPlayer p = c.getSource().getPlayerOrException();

@@ -42,7 +42,7 @@ public class TopMenu extends Menu {
         Menu.openTitled(p, title, () -> (id, inv) -> new TopMenu(id, inv, p, shards));
     }
 
-    private static ItemStack head(String uuid, Bank.Account a) {
+    static ItemStack head(String uuid, Bank.Account a) {
         ItemStack s = new ItemStack(Items.PLAYER_HEAD);
         UUID id = UUID.fromString(uuid);
         String name = a.name == null ? "?" : a.name;
