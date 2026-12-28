@@ -35,6 +35,11 @@ public class Config {
         public int botMaxPurchasesPerHour = 3;
         public List<String> botNames = new ArrayList<>(List.of("Lucas", "Emma", "Hugo", "Chloe", "Nathan", "Lea",
                 "Louis", "Manon", "Jules", "Camille", "Gabriel", "Ines", "Arthur", "Sarah", "Noah", "Zoe"));
+        public double spawnerKillsPerHour = 60;           // mobs « tués » par heure et par spawner de la pile
+        public long spawnerMaxStack = 1_000_000;
+        public long spawnerCapacityPerSpawner = 100_000;  // objets stockés par spawner de la pile
+        public int spawnerRange = 32;                     // le spawner ne produit que si un joueur est à cette distance
+        public boolean spawnerOnlyOwner = true;           // seul le propriétaire (ou un opérateur) utilise le spawner
         public boolean nameTags = true; // argent et shards au-dessus des têtes
         public int shardIntervalSeconds = 60;
         public long shardsPerInterval = 1;

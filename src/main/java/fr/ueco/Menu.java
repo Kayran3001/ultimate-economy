@@ -27,7 +27,7 @@ public abstract class Menu extends ChestMenu {
         openTitled(p, title + " §8| §2" + Money.format(Bank.touch(p).money), factory);
     }
 
-    static void openTitled(ServerPlayer p, String fullTitle, Supplier<Factory> factory) {
+    public static void openTitled(ServerPlayer p, String fullTitle, Supplier<Factory> factory) {
         p.openMenu(new SimpleMenuProvider((id, inv, pl) -> factory.get().create(id, inv), Component.literal(fullTitle)));
     }
 
@@ -35,7 +35,7 @@ public abstract class Menu extends ChestMenu {
         return icon(Items.AMETHYST_SHARD, "§bShards : " + Money.compact(Bank.touch(p).shards));
     }
 
-    interface Factory { Menu create(int syncId, Inventory inv); }
+    public interface Factory { Menu create(int syncId, Inventory inv); }
 
     protected boolean cooldown() {
         long now = System.currentTimeMillis();

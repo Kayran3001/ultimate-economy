@@ -18,6 +18,7 @@ public class EconomyMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> {
             Commandes.register(dispatcher);
             fr.ueco.bot.Bots.register(dispatcher);
+            fr.ueco.spawner.Spawners.register(dispatcher);
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             Config.load();
@@ -26,12 +27,15 @@ public class EconomyMod implements ModInitializer {
             Bank.load(server);
             Auction.load(server);
             fr.ueco.bot.Bots.load(server);
+            fr.ueco.spawner.Spawners.load(server);
         });
         ServerTickEvents.END_SERVER_TICK.register(Sidebar::tick);
         ServerTickEvents.END_SERVER_TICK.register(Shards::tick);
         ServerTickEvents.END_SERVER_TICK.register(Quests::tick);
         ServerTickEvents.END_SERVER_TICK.register(NameTags::tick);
         ServerTickEvents.END_SERVER_TICK.register(fr.ueco.bot.Bots::tick);
+        ServerTickEvents.END_SERVER_TICK.register(fr.ueco.spawner.Spawners::tick);
+        fr.ueco.spawner.SpawnerEvents.register();
         ToolEvents.register();
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             Sidebar.forget(handler.player);
@@ -43,6 +47,7 @@ public class EconomyMod implements ModInitializer {
             Bank.save();
             Auction.save();
             fr.ueco.bot.Bots.save();
+            fr.ueco.spawner.Spawners.save();
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             Bank.touch(handler.player);
